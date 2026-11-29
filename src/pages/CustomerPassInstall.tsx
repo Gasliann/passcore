@@ -1,0 +1,160 @@
+import { useEffect, useState } from 'react';
+import { AlertCircle, Check, Copy, LoaderCircle, Moon, Share2, Smartphone, Sun } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
+import { useParams } from 'react-router-dom';
+import { PassCoreLogo } from '../components/PassCoreLogo';
+import { LegalFooter } from '../components/LegalFooter';
+import { WalletCardPreview } from '../components/WalletCardPreview';
+import { getUserFacingError } from '../lib/errors';
+import { loadPublicCustomerPass, type PublicCustomerPass } from '../lib/supabase';
+
+interface CustomerPassInstallProps {
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+}
+
+export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstallProps) {
+  const { passCode = '' } = useParams();
+  const [customerPass, setCustomerPass] = useState<PublicCustomerPass | null>(null);
+  const [loading, setLoading] = useState(Boolean(passCode));
+  const [error, setError] = useState(
+    passCode ? '' : 'El enlace no incluye un código de pase.'
+  );
+  const [notice, setNotice] = useState('');
+  const [noticeError, setNoticeError] = useState(false);
+  const passUrl = `${window.location.origin}/pase/${encodeURIComponent(passCode)}`;
+
+  useEffect(() => {
+    let active = true;
+    if (!passCode) return;
+    void loadPublicCustomerPass(passCode).then((pass) => {
+      if (!active) return;
+      if (!pass) setError('No encontramos este pase. Pide al negocio que te comparta un enlace nuevo.');
+      else setCustomerPass(pass);
+    }).catch((reason: unknown) => {
+      if (active) {
+        setError(getUserFacingError(reason, 'abrir el pase'));
+      }
+    }).finally(() => {
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [passCode]);
+
+  const handleShare = async () => {
+    try {
+      if (navigator.share) {
+        await navigator.share({
+          title: 'Mi pase de fidelidad',
+          text: 'Guarda aquí tu pase para acumular sellos.',
+          url: passUrl,
+        });
+        setNoticeError(false);
+        setNotice('Listo. Compartiste el enlace de tu pase.');
+        return;
+      }
+      await handleCopy();
+    } catch (reason) {
+      if (reason instanceof Error && reason.name === 'AbortError') return;
+      setNoticeError(true);
+      setNotice('No pudimos compartirlo. Puedes escanear el código QR para abrir tu pase.');
+    }
+  };
+
+  const handleCopy = async () => {
+    if (!navigator.clipboard) {
+      setNoticeError(true);
+      setNotice('Tu navegador no permite copiar el enlace. Puedes escanear el código QR para abrirlo.');
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(passUrl);
+      setNoticeError(false);
+      setNotice('Enlace copiado. Guárdalo para volver a tu pase.');
+    } catch {
+      setNoticeError(true);
+      setNotice('No pudimos copiar el enlace en este dispositivo.');
+    }
+  };
+
+  return (
+    <main className="customer-pass-page">
+      <header className="customer-pass-header">
+        <PassCoreLogo />
+        <button
+          type="button"
+          className="icon-button"
+          onClick={onToggleTheme}
+          aria-label={`Cambiar a modo ${theme === 'light' ? 'oscuro' : 'claro'}`}
+        >
+          {theme === 'light' ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+        </button>
+      </header>
+      <section className="customer-pass-content">
+        <div className="screen-heading">
+          <span className="eyebrow">Pase de fidelidad</span>
+          <h1>{customerPass?.businessName ?? 'Tu pase digital'}</h1>
+          <p>{customerPass ? `Muéstralo en ${customerPass.branchName} para acumular sellos.` : 'Abre tu pase para consultar tu progreso y recompensa.'}</p>
+        </div>
+        {loading && (
+          <p className="status-message status-warning" role="status">
+            <LoaderCircle aria-hidden="true" />Cargando tu pase…
+          </p>
+        )}
+        {error && <p className="status-message status-error" role="alert"><AlertCircle aria-hidden="true" />{error}</p>}
+        {customerPass && (
+          <>
+            <WalletCardPreview
+              businessName={customerPass.businessName}
+              branchName={customerPass.branchName}
+              stamps={customerPass.stamps}
+              maxStamps={customerPass.maxStamps}
+              bgColor={customerPass.design.bgColor ?? '#16181D'}
+              accentColor={customerPass.design.accentColor ?? '#F2541B'}
+              passCode={customerPass.code}
+              rewardTitle={customerPass.rewardTitle}
+              midpointRewardEnabled={customerPass.midpointRewardEnabled}
+              midpointRewardTitle={customerPass.midpointRewardTitle}
+              badgeText={customerPass.design.badgeText}
+              finish={customerPass.design.finish}
+              pattern={customerPass.design.pattern}
+              stampIcon={customerPass.design.stampIcon}
+              stampShape={customerPass.design.stampShape}
+              emptyStampStyle={customerPass.design.emptyStampStyle}
+              emptyBorderDashed={customerPass.design.emptyBorderDashed}
+              showQr={false}
+            />
+            <div className="surface customer-pass-actions">
+              <div className="qr-card" aria-label="Código QR de tu pase">
+                <QRCodeSVG value={passUrl} size={180} level="M" />
+              </div>
+              <p className="pass-code">{customerPass.code}</p>
+              <p className="muted-copy">
+                Muéstralo al personal para registrar tus visitas.
+              </p>
+              <button type="button" className="primary-button" onClick={() => void handleShare()}>
+                <Share2 aria-hidden="true" /> Guardar o compartir pase
+              </button>
+              <div className="install-hint">
+                <Smartphone aria-hidden="true" />
+                <span>También puedes usar “Añadir a pantalla de inicio” desde el menú de tu navegador.</span>
+              </div>
+              {notice && (
+                <p className={`status-message ${noticeError ? 'status-error' : 'status-success'}`} role={noticeError ? 'alert' : 'status'}>
+                  {noticeError
+                    ? <AlertCircle aria-hidden="true" />
+                    : <Check aria-hidden="true" />}
+                  {notice}
+                </p>
+              )}
+              <button type="button" className="secondary-button" onClick={() => void handleCopy()}>
+                <Copy aria-hidden="true" /> Copiar enlace
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+      <LegalFooter />
+    </main>
+  );
+}

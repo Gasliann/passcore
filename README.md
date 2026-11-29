@@ -1,75 +1,51 @@
-# React + TypeScript + Vite
+# PassCore
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+PassCore ayuda a negocios locales a crear tarjetas digitales de fidelidad y registrar visitas desde un teléfono.
 
-Currently, two official plugins are available:
+## Requisitos
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- Node.js compatible con la versión de Vite del proyecto.
+- Un proyecto Supabase para registro, acceso y almacenamiento.
 
-## React Compiler
+## Configuración local
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Crea un proyecto en Supabase e instala dependencias con `npm install`.
+2. Abre `.env.local` en la raíz del proyecto. Ya incluye las dos variables necesarias; si no existe, copia `.env.example`.
+3. En Supabase, abre **Project Settings → API** y copia el **Project URL** a `VITE_SUPABASE_URL`.
+4. Copia la **publishable key** (o la clave heredada `anon`) a `VITE_SUPABASE_ANON_KEY`.
+5. Guarda `.env.local` y reinicia `npm run dev`; Vite solo carga estas variables al iniciar.
+6. Aplica `supabase/migrations/20261128000000_initial_schema.sql` desde **SQL Editor** en Supabase.
+7. En **Authentication → URL Configuration**, configura el **Site URL** local (`http://localhost:5173`) y agrega las URLs de desarrollo y producción a **Redirect URLs**.
+8. Ejecuta `npm run dev`.
 
-## Expanding the ESLint configuration
+`.env.local` está excluido de Git. Nunca pongas una clave `secret` o `service_role` en el frontend ni en una variable `VITE_*`; solo usa la clave pública `publishable` o `anon`. El acceso a los datos se limita mediante RLS y funciones autorizadas en la migración.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+## Pantallas
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+- `/`: inicio y muestra de tarjeta.
+- `/registro`: creación de cuenta y configuración inicial del negocio.
+- `/disenador`: personalización y guardado de la tarjeta.
+- `/planes`: selección informativa de plan.
+- `/login`: acceso del responsable.
+- `/dashboard`: datos y configuración del negocio.
+- `/scanner`: escaneo de QR o búsqueda manual; registrar sellos y canjear recompensas.
+- `/pase/:codigo`: vista del pase del cliente, su QR y opción de compartirlo.
+- `/terminos` y `/privacidad`: documentos públicos enlazados desde el registro y las pantallas.
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+La app también incluye modo oscuro, navegación móvil y una configuración instalable básica. El escáner requiere permiso de cámara y una conexión HTTPS (localhost también es válido para desarrollo).
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Despliegue y modo sin conexión
 
-```
+- Configura el alojamiento para responder con `index.html` en las rutas de la aplicación, como `/dashboard`, `/scanner` y `/pase/:codigo`.
+- El service worker conserva el shell y los recursos que ya se cargaron. El inicio de sesión, la consulta del pase, los sellos y los canjes requieren conexión; no se guardan ni reintentan acciones sin conexión.
+- Las páginas legales incluidas son borradores. Completa los datos del responsable y consigue revisión legal antes de abrir el registro al público.
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+## Estado de pagos
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+Mercado Pago y PayPal todavía no están integrados. La pantalla de planes no cobra, crea una suscripción activa ni habilita servicios. La tabla de suscripciones guarda estados para una futura integración; cualquier cambio a `active` debe venir de una confirmación verificada desde el backend o webhook de la pasarela.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Comandos
 
-```
+- `npm run dev`: servidor local.
+- `npm run build`: verificación TypeScript y compilación de producción.
+- `npm run lint`: ESLint.
