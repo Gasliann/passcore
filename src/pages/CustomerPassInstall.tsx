@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
-import { AlertCircle, Check, Copy, LoaderCircle, Moon, Share2, Smartphone, Sun } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AlertCircle, Check, Copy, LoaderCircle, Moon, Share2, Smartphone, Sun, Wallet } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { PassCoreLogo } from '../components/PassCoreLogo';
 import { LegalFooter } from '../components/LegalFooter';
 import { WalletCardPreview } from '../components/WalletCardPreview';
+import { getAppUrl } from '../lib/app-url';
 import { getUserFacingError } from '../lib/errors';
-import { loadPublicCustomerPass, type PublicCustomerPass } from '../lib/supabase';
+import { createGoogleWalletSaveLink, loadPublicCustomerPass, type PublicCustomerPass } from '../lib/supabase';
+import { featureFlags } from '../lib/features';
 
 interface CustomerPassInstallProps {
   theme: 'light' | 'dark';
@@ -15,6 +17,9 @@ interface CustomerPassInstallProps {
 
 export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstallProps) {
   const { passCode = '' } = useParams();
+  const [searchParams] = useSearchParams();
+  const addToGoogleWallet = searchParams.get('wallet') === 'google';
+  const autoLaunchAttempted = useRef(false);
   const [customerPass, setCustomerPass] = useState<PublicCustomerPass | null>(null);
   const [loading, setLoading] = useState(Boolean(passCode));
   const [error, setError] = useState(
@@ -22,7 +27,8 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
   );
   const [notice, setNotice] = useState('');
   const [noticeError, setNoticeError] = useState(false);
-  const passUrl = `${window.location.origin}/pase/${encodeURIComponent(passCode)}`;
+  const [openingGoogleWallet, setOpeningGoogleWallet] = useState(false);
+  const passUrl = getAppUrl(`/pase/${encodeURIComponent(passCode)}`);
 
   useEffect(() => {
     let active = true;
@@ -77,6 +83,33 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
     }
   };
 
+  const handleGoogleWallet = useCallback(async () => {
+    setOpeningGoogleWallet(true);
+    setNotice('');
+    setNoticeError(false);
+    try {
+      const saveUrl = await createGoogleWalletSaveLink(passCode);
+      window.location.assign(saveUrl);
+    } catch (reason) {
+      setNoticeError(true);
+      setNotice(getUserFacingError(reason, 'preparar el pase para Google Wallet'));
+    } finally {
+      setOpeningGoogleWallet(false);
+    }
+  }, [passCode]);
+
+  useEffect(() => {
+    if (
+      !addToGoogleWallet ||
+      !customerPass ||
+      customerPass.subscriptionBlocked ||
+      !featureFlags.googleWallet ||
+      autoLaunchAttempted.current
+    ) return;
+    autoLaunchAttempted.current = true;
+    void handleGoogleWallet();
+  }, [addToGoogleWallet, customerPass, handleGoogleWallet]);
+
   return (
     <main className="customer-pass-page">
       <header className="customer-pass-header">
@@ -117,6 +150,7 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
               midpointRewardTitle={customerPass.midpointRewardTitle}
               badgeText={customerPass.design.badgeText}
               finish={customerPass.design.finish}
+              frame={customerPass.design.frame}
               pattern={customerPass.design.pattern}
               stampIcon={customerPass.design.stampIcon}
               stampShape={customerPass.design.stampShape}
@@ -124,6 +158,14 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
               emptyBorderDashed={customerPass.design.emptyBorderDashed}
               showQr={false}
             />
+            {customerPass.subscriptionBlocked ? (
+              <div className="surface customer-pass-actions">
+                <p className="status-message status-error" role="alert">
+                  <AlertCircle aria-hidden="true" />
+                  Este negocio tiene el servicio suspendido por pago vencido. El pase está bloqueado hasta que regularice su suscripción.
+                </p>
+              </div>
+            ) : (
             <div className="surface customer-pass-actions">
               <div className="qr-card" aria-label="Código QR de tu pase">
                 <QRCodeSVG value={passUrl} size={180} level="M" />
@@ -135,6 +177,29 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
               <button type="button" className="primary-button" onClick={() => void handleShare()}>
                 <Share2 aria-hidden="true" /> Guardar o compartir pase
               </button>
+              {(featureFlags.googleWallet || featureFlags.appleWallet) && (
+                <div className="wallet-buttons">
+                {featureFlags.googleWallet && (
+                <button
+                  type="button"
+                  className="google-wallet-button"
+                  onClick={() => void handleGoogleWallet()}
+                  disabled={openingGoogleWallet}
+                >
+                  {openingGoogleWallet
+                    ? <LoaderCircle className="spin" aria-hidden="true" />
+                    : <Wallet aria-hidden="true" />}
+                  {openingGoogleWallet ? 'Preparando Google Wallet…' : 'Agregar a Google Wallet'}
+                </button>
+                )}
+                {!featureFlags.appleWallet && (
+                <button type="button" className="apple-wallet-button" disabled>
+                  <Smartphone aria-hidden="true" />
+                  Apple Wallet <span>Próximamente</span>
+                </button>
+                )}
+                </div>
+              )}
               <div className="install-hint">
                 <Smartphone aria-hidden="true" />
                 <span>También puedes usar “Añadir a pantalla de inicio” desde el menú de tu navegador.</span>
@@ -151,6 +216,7 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
                 <Copy aria-hidden="true" /> Copiar enlace
               </button>
             </div>
+            )}
           </>
         )}
       </section>

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowLeft, ArrowRight, Building2, CircleCheck, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { getUserFacingError } from '../lib/errors';
 
 export interface OnboardingPayload {
   ownerName: string;
@@ -96,11 +97,7 @@ export function BusinessOnboarding({
         midpointRewardTitle: values.midpointRewardTitle.trim(),
       });
     } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : 'No pudimos crear tu cuenta. Inténtalo de nuevo.'
-      );
+      setError(getUserFacingError(reason, 'crear tu cuenta'));
     } finally {
       setBusy(false);
     }

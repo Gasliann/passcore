@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js';
 import type {
   CardFinish,
+  CardFrame,
   CardPattern,
   EmptyStampStyle,
   StampIconKey,
@@ -36,6 +37,15 @@ export const supabase =
     ? createClient(supabaseUrl, supabaseAnonKey)
     : null;
 
+export function getGoogleWalletEnrollmentUrl(businessId: string) {
+  if (!supabaseUrl || !businessId) {
+    throw new Error('No pudimos preparar el enlace de Google Wallet.');
+  }
+  const url = new URL('/functions/v1/google-wallet-save-link', supabaseUrl);
+  url.searchParams.set('businessId', businessId);
+  return url.toString();
+}
+
 export interface BusinessWorkspace {
   businessId: string;
   businessName: string;
@@ -47,11 +57,13 @@ export interface BusinessWorkspace {
   rewardTitle: string;
   midpointRewardEnabled: boolean;
   midpointRewardTitle: string;
+  subscriptionBlocked: boolean;
   design: {
     bgColor?: string;
     accentColor?: string;
     badgeText?: string;
     finish?: CardFinish;
+    frame?: CardFrame;
     pattern?: CardPattern;
     stampIcon?: StampIconKey;
     stampShape?: StampShape;
@@ -67,6 +79,14 @@ export interface CustomerPass {
   completedCycles: number;
 }
 
+export interface BusinessDashboardMetrics {
+  activePasses: number;
+  newPassesThisMonth: number;
+  stampsAwardedThisMonth: number;
+  rewardsRedeemedThisMonth: number;
+  latestPass: CustomerPass | null;
+}
+
 export interface PublicCustomerPass extends CustomerPass {
   businessName: string;
   branchName: string;
@@ -74,17 +94,33 @@ export interface PublicCustomerPass extends CustomerPass {
   rewardTitle: string;
   midpointRewardEnabled: boolean;
   midpointRewardTitle: string;
+  subscriptionBlocked: boolean;
   design: BusinessWorkspace['design'];
+}
+
+export interface PublicBusinessEnrollment {
+  businessName: string;
+  branchName: string;
+  maxStamps: number;
+  rewardTitle: string;
+  midpointRewardEnabled: boolean;
+  midpointRewardTitle: string;
+  design: BusinessWorkspace['design'];
+  subscriptionBlocked: boolean;
 }
 
 export function requireSupabase() {
   if (supabaseConfigurationError) {
-    throw new Error(supabaseConfigurationError);
+    if (import.meta.env.DEV) {
+      console.error('[PassCore] Configuración de Supabase inválida:', supabaseConfigurationError);
+    }
+    throw new Error('No pudimos conectar con PassCore. Inténtalo de nuevo más tarde.');
   }
   if (!supabase) {
-    throw new Error(
-      'Falta configurar Supabase. Completa VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY en .env.local con la URL del proyecto y su clave pública (anon o publishable). Reinicia npm run dev después de guardarlas.'
-    );
+    if (import.meta.env.DEV) {
+      console.error('[PassCore] Falta configurar la conexión de Supabase.');
+    }
+    throw new Error('No pudimos conectar con PassCore. Inténtalo de nuevo más tarde.');
   }
   return supabase;
 }
@@ -102,7 +138,11 @@ export async function loadBusinessWorkspace(
   if (businessError) throw businessError;
   if (!business) return null;
 
-  const [{ data: branch, error: branchError }, { data: program, error: programError }] =
+  const [
+    { data: branch, error: branchError },
+    { data: program, error: programError },
+    { data: subscriptionState, error: subscriptionStateError },
+  ] =
     await Promise.all([
       client
         .from('branches')
@@ -119,10 +159,14 @@ export async function loadBusinessWorkspace(
         )
         .eq('business_id', business.id)
         .maybeSingle(),
+      client.rpc('is_business_subscription_active', {
+        p_business_id: business.id,
+      }),
     ]);
 
   if (branchError) throw branchError;
   if (programError) throw programError;
+  if (subscriptionStateError) throw subscriptionStateError;
   if (!branch || !program) return null;
 
   return {
@@ -136,6 +180,7 @@ export async function loadBusinessWorkspace(
     rewardTitle: program.reward_title,
     midpointRewardEnabled: program.midpoint_reward_enabled,
     midpointRewardTitle: program.midpoint_reward_title ?? '',
+    subscriptionBlocked: subscriptionState === false,
     design: program.design ?? {},
   };
 }
@@ -197,6 +242,60 @@ export async function loadCustomerPass(
   };
 }
 
+export async function loadBusinessDashboardMetrics(
+  businessId: string
+): Promise<BusinessDashboardMetrics> {
+  const client = requireSupabase();
+  const now = new Date();
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  const [passesResult, newPassesResult, stampsResult, rewardsResult] = await Promise.all([
+    client
+      .from('customer_passes')
+      .select('code, stamps, completed_cycles', { count: 'exact' })
+      .eq('business_id', businessId)
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(1),
+    client
+      .from('customer_passes')
+      .select('id', { count: 'exact', head: true })
+      .eq('business_id', businessId)
+      .gte('created_at', monthStart),
+    client
+      .from('stamp_events')
+      .select('id, customer_passes!inner(business_id)', { count: 'exact', head: true })
+      .eq('customer_passes.business_id', businessId)
+      .eq('event_type', 'stamp')
+      .gte('created_at', monthStart),
+    client
+      .from('stamp_events')
+      .select('id, customer_passes!inner(business_id)', { count: 'exact', head: true })
+      .eq('customer_passes.business_id', businessId)
+      .eq('event_type', 'redeem')
+      .gte('created_at', monthStart),
+  ]);
+
+  if (passesResult.error) throw passesResult.error;
+  if (newPassesResult.error) throw newPassesResult.error;
+  if (stampsResult.error) throw stampsResult.error;
+  if (rewardsResult.error) throw rewardsResult.error;
+
+  const latestPass = passesResult.data?.[0];
+  return {
+    activePasses: passesResult.count ?? 0,
+    newPassesThisMonth: newPassesResult.count ?? 0,
+    stampsAwardedThisMonth: stampsResult.count ?? 0,
+    rewardsRedeemedThisMonth: rewardsResult.count ?? 0,
+    latestPass: latestPass
+      ? {
+          code: latestPass.code,
+          stamps: latestPass.stamps,
+          completedCycles: latestPass.completed_cycles,
+        }
+      : null,
+  };
+}
+
 export async function createCustomerPass(branchId: string, customerName = '') {
   const client = requireSupabase();
   const { data, error } = await client.rpc('create_customer_pass', {
@@ -205,6 +304,40 @@ export async function createCustomerPass(branchId: string, customerName = '') {
   });
   if (error) throw error;
   return data as string;
+}
+
+export async function loadPublicBusinessEnrollment(
+  businessId: string
+): Promise<PublicBusinessEnrollment | null> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_public_business_enrollment', {
+    p_business_id: businessId,
+  });
+  if (error) throw error;
+  const record = Array.isArray(data) ? data[0] : null;
+  if (!record) return null;
+  return {
+    businessName: record.business_name,
+    branchName: record.branch_name,
+    maxStamps: record.max_stamps,
+    rewardTitle: record.reward_title,
+    midpointRewardEnabled: record.midpoint_reward_enabled,
+    midpointRewardTitle: record.midpoint_reward_title ?? '',
+    design: record.design ?? {},
+    subscriptionBlocked: record.subscription_blocked === true,
+  };
+}
+
+export async function createCustomerPassForBusiness(businessId: string) {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('create_customer_pass_for_business', {
+    p_business_id: businessId,
+  });
+  if (error) throw error;
+  if (typeof data !== 'string' || !data) {
+    throw new Error('No pudimos recuperar o crear tu pase para este negocio.');
+  }
+  return data;
 }
 
 export async function loadPublicCustomerPass(
@@ -225,8 +358,29 @@ export async function loadPublicCustomerPass(
     rewardTitle: record.reward_title,
     midpointRewardEnabled: record.midpoint_reward_enabled,
     midpointRewardTitle: record.midpoint_reward_title ?? '',
+    subscriptionBlocked: record.subscription_blocked === true,
     design: record.design ?? {},
     stamps: record.stamps,
     completedCycles: record.completed_cycles,
   };
+}
+
+export async function createGoogleWalletSaveLink(passCode: string) {
+  const client = requireSupabase();
+  const { data, error } = await client.functions.invoke('google-wallet-save-link', {
+    body: { passCode },
+  });
+  if (error) throw error;
+  if (!data?.saveUrl) {
+    throw new Error(data?.error ?? 'Google Wallet no devolvió un enlace de guardado.');
+  }
+  return data.saveUrl as string;
+}
+
+export async function syncGoogleWalletPass(passCode: string) {
+  const client = requireSupabase();
+  const { error } = await client.functions.invoke('google-wallet-save-link', {
+    body: { passCode },
+  });
+  if (error) throw error;
 }

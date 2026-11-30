@@ -1,4 +1,4 @@
-const CACHE_NAME = 'passcore-app-v1';
+const CACHE_NAME = 'passcore-app-v2';
 const SHELL_FILES = ['/', '/manifest.webmanifest', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
@@ -32,7 +32,10 @@ self.addEventListener('fetch', (event) => {
           void caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
         }
         return response;
-      }).catch(() => caches.match('/'))
+      }).catch(async () => {
+        const cached = await caches.match(request);
+        return cached || caches.match('/');
+      })
     );
     return;
   }

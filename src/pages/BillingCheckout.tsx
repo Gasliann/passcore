@@ -1,4 +1,5 @@
 import { AlertTriangle, Check, ChevronLeft, Sparkles } from 'lucide-react';
+import { featureFlags } from '../lib/features';
 
 export type PlanId = 'starter' | 'growth' | 'pro';
 export type BillingCycle = 'monthly' | 'annual';
@@ -166,7 +167,11 @@ export function BillingCheckout({
         </div>
         <p className="status-message status-warning" role="status">
           <AlertTriangle aria-hidden="true" />
-          <span>El cobro con Mercado Pago o PayPal aún no está conectado. No ingreses datos de pago: este plan seguirá pendiente.</span>
+          <span>
+            {featureFlags.payments
+              ? 'La pasarela está habilitada, pero no se ha iniciado un cobro desde esta pantalla.'
+              : 'El cobro con Mercado Pago o PayPal aún no está conectado. No ingreses datos de pago: este plan seguirá pendiente.'}
+          </span>
         </p>
         <button
           className="primary-button"

@@ -2,7 +2,15 @@ export function getUserFacingError(reason: unknown, action: string) {
   const message = reason instanceof Error ? reason.message : '';
   const normalized = message.toLowerCase();
 
-  if (message.startsWith('Falta configurar Supabase.')) return message;
+  if (import.meta.env.DEV && reason) {
+    console.error('[PassCore] Error durante una operación:', reason);
+  }
+  if (
+    normalized.includes('falta configurar supabase') ||
+    normalized.includes('vite_supabase_')
+  ) {
+    return `No pudimos ${action}. Inténtalo de nuevo más tarde.`;
+  }
   if (normalized.includes('failed to fetch') || normalized.includes('network')) {
     return 'No pudimos conectar con PassCore. Revisa tu conexión a internet e inténtalo otra vez.';
   }
@@ -18,6 +26,14 @@ export function getUserFacingError(reason: unknown, action: string) {
   if (normalized.includes('sucursal no autorizada')) {
     return 'No pudimos validar esta sucursal. Vuelve a iniciar sesión y prueba otra vez.';
   }
+  if (
+    normalized.startsWith('ya existe una cuenta con ese correo.') ||
+    normalized.startsWith('el correo o la contraseña no coinciden.') ||
+    normalized.startsWith('confirma tu correo desde el mensaje que te enviamos') ||
+    normalized.startsWith('la contraseña no cumple los requisitos.')
+  ) {
+    return message;
+  }
 
-  return `No pudimos ${action}. Revisa tu conexión e inténtalo otra vez.`;
+  return `No pudimos ${action}. Inténtalo de nuevo más tarde.`;
 }

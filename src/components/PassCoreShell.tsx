@@ -26,7 +26,9 @@ export function PassCoreShell({
   onSignOut,
 }: PassCoreShellProps) {
   const { pathname } = useLocation();
-  const isStandalone = pathname === '/scanner' || pathname.startsWith('/pase/');
+  const isStandalone = pathname === '/scanner'
+    || pathname.startsWith('/pase/')
+    || pathname.startsWith('/negocio/');
 
   if (isStandalone) {
     return <div className="min-h-screen">{children}</div>;

@@ -6,11 +6,14 @@ import { PassCoreShell } from './components/PassCoreShell';
 import { BusinessOnboarding, type OnboardingPayload } from './pages/BusinessOnboarding';
 import { BillingCheckout, type BillingCycle, type PlanId } from './pages/BillingCheckout';
 import { CardDesigner } from './pages/CardDesigner';
+import { CustomerEnrollment } from './pages/CustomerEnrollment';
 import { CustomerPassInstall } from './pages/CustomerPassInstall';
 import { LegalDocument } from './pages/LegalDocument';
 import { LandingPage } from './pages/LandingPage';
 import { OwnerDashboard } from './pages/OwnerDashboard';
 import { OwnerLogin } from './pages/OwnerLogin';
+import { PasswordRecovery } from './pages/PasswordRecovery';
+import { getAppUrl } from './lib/app-url';
 import { getUserFacingError } from './lib/errors';
 import {
   loadBusinessWorkspace,
@@ -21,6 +24,7 @@ import {
 } from './lib/supabase';
 import type {
   CardFinish,
+  CardFrame,
   CardPattern,
   EmptyStampStyle,
   StampIconKey,
@@ -32,6 +36,10 @@ type Theme = 'light' | 'dark';
 const ScannerPWA = lazy(() =>
   import('./pages/ScannerPWA').then((module) => ({ default: module.ScannerPWA }))
 );
+
+function isCustomerAccount(account: User | null) {
+  return account?.user_metadata?.passcore_account_type === 'customer';
+}
 
 function friendlyAuthMessage(message: string, action: 'registro' | 'sesión') {
   const normalized = message.toLowerCase();
@@ -73,6 +81,7 @@ function AppContent() {
   const [midpointRewardTitle, setMidpointRewardTitle] = useState('');
   const [badgeText, setBadgeText] = useState('');
   const [finish, setFinish] = useState<CardFinish>('matte');
+  const [frame, setFrame] = useState<CardFrame>('soft');
   const [pattern, setPattern] = useState<CardPattern>('none');
   const [stampIcon, setStampIcon] = useState<StampIconKey>('coffee');
   const [stampShape, setStampShape] = useState<StampShape>('rounded');
@@ -91,8 +100,14 @@ function AppContent() {
     void supabase.auth.getSession().then(({ data, error }) => {
       if (error) throw error;
       if (active) {
-        setUser(data.session?.user ?? null);
-        setWorkspaceLoading(Boolean(data.session?.user));
+        const account = data.session?.user ?? null;
+        const needsBusinessWorkspace = Boolean(account && !isCustomerAccount(account));
+        setUser(account);
+        setWorkspaceLoading(needsBusinessWorkspace);
+        if (!needsBusinessWorkspace) {
+          setWorkspace(null);
+          setWorkspaceError('');
+        }
         setAuthLoading(false);
       }
     }).catch(() => {
@@ -103,9 +118,14 @@ function AppContent() {
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      setWorkspaceLoading(Boolean(session?.user));
-      if (!session) setWorkspace(null);
+      const account = session?.user ?? null;
+      const needsBusinessWorkspace = Boolean(account && !isCustomerAccount(account));
+      setUser(account);
+      setWorkspaceLoading(needsBusinessWorkspace);
+      if (!needsBusinessWorkspace) {
+        setWorkspace(null);
+        setWorkspaceError('');
+      }
     });
 
     return () => {
@@ -126,6 +146,7 @@ function AppContent() {
     setAccentColor(loaded.design.accentColor ?? '#F2541B');
     setBadgeText(loaded.design.badgeText ?? '');
     setFinish(loaded.design.finish ?? 'matte');
+    setFrame(loaded.design.frame ?? 'soft');
     setPattern(loaded.design.pattern ?? 'none');
     setStampIcon(loaded.design.stampIcon ?? 'coffee');
     setStampShape(loaded.design.stampShape ?? 'rounded');
@@ -135,7 +156,7 @@ function AppContent() {
   }, []);
 
   useEffect(() => {
-    if (!user || !supabase) return;
+    if (!user || isCustomerAccount(user) || !supabase) return;
     let active = true;
     void Promise.resolve().then(() => {
       if (active) {
@@ -188,7 +209,10 @@ function AppContent() {
     setUser(result.user);
     const loadedWorkspace = await loadBusinessWorkspace(result.user.id);
     if (!loadedWorkspace) {
-      throw new Error('La cuenta se creó, pero falta preparar sus tablas. Aplica la migración de Supabase y vuelve a iniciar sesión.');
+      if (import.meta.env.DEV) {
+        console.error('[PassCore] La cuenta se creó, pero no se pudo cargar el espacio del negocio.');
+      }
+      throw new Error('No pudimos terminar de configurar tu negocio. Inténtalo de nuevo más tarde o contacta a soporte.');
     }
     const workspaceWithDraftDesign: BusinessWorkspace = {
       ...loadedWorkspace,
@@ -198,6 +222,7 @@ function AppContent() {
         accentColor,
         badgeText,
         finish,
+        frame,
         pattern,
         stampIcon,
         stampShape,
@@ -216,13 +241,35 @@ function AppContent() {
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error) throw new Error(friendlyAuthMessage(error.message, 'sesión'));
     setUser(data.user);
+    if (isCustomerAccount(data.user)) {
+      setWorkspace(null);
+      navigate('/');
+      return;
+    }
     const loadedWorkspace = await loadBusinessWorkspace(data.user.id);
     if (!loadedWorkspace) {
-      throw new Error('No encontramos un negocio vinculado a esta cuenta. Aplica la migración de Supabase o contacta a soporte.');
+      if (import.meta.env.DEV) {
+        console.error('[PassCore] No se encontró un negocio para la cuenta autenticada.');
+      }
+      throw new Error('No encontramos un negocio vinculado a esta cuenta. Contacta a soporte si necesitas ayuda.');
     }
     applyWorkspace(loadedWorkspace);
     setWorkspace(loadedWorkspace);
     navigate('/dashboard');
+  };
+
+  const handleResetPassword = async (email: string) => {
+    const client = requireSupabase();
+    const { error } = await client.auth.resetPasswordForEmail(email, {
+      redirectTo: getAppUrl('/recuperar'),
+    });
+    if (error) throw new Error(getUserFacingError(error, 'solicitar la recuperación'));
+  };
+
+  const handleUpdatePassword = async (password: string) => {
+    const client = requireSupabase();
+    const { error } = await client.auth.updateUser({ password });
+    if (error) throw new Error(getUserFacingError(error, 'actualizar la contraseña'));
   };
 
   const handleSignOut = async () => {
@@ -267,6 +314,7 @@ function AppContent() {
           accentColor,
           badgeText,
           finish,
+          frame,
           pattern,
           stampIcon,
           stampShape,
@@ -294,6 +342,7 @@ function AppContent() {
       );
     }
     if (!user) return <Navigate to="/login" replace />;
+    if (isCustomerAccount(user)) return <Navigate to="/" replace />;
     if (workspaceError) {
       return (
         <p className="status-message status-error" role="alert">
@@ -312,6 +361,17 @@ function AppContent() {
         </div>
       );
     }
+    if (workspace.subscriptionBlocked) {
+      return (
+        <div className="surface">
+          <p className="status-message status-error" role="alert">
+            <AlertCircle aria-hidden="true" />
+            Tu suscripción está vencida. Los pases y el escáner están bloqueados hasta completar el pago.
+          </p>
+          <Link className="primary-button" to="/planes">Revisar pago</Link>
+        </div>
+      );
+    }
     return content;
   };
 
@@ -323,7 +383,7 @@ function AppContent() {
         </p>
       );
     }
-    if (user) return <Navigate to="/dashboard" replace />;
+    if (user) return <Navigate to={isCustomerAccount(user) ? '/' : '/dashboard'} replace />;
     return content;
   };
 
@@ -338,6 +398,7 @@ function AppContent() {
     midpointRewardTitle,
     badgeText,
     finish,
+    frame,
     pattern,
     stampIcon,
     stampShape,
@@ -354,6 +415,7 @@ function AppContent() {
     onChangeMidpointRewardTitle: setMidpointRewardTitle,
     onChangeBadgeText: setBadgeText,
     onChangeFinish: setFinish,
+    onChangeFrame: setFrame,
     onChangePattern: setPattern,
     onChangeStampIcon: setStampIcon,
     onChangeStampShape: setStampShape,
@@ -364,7 +426,7 @@ function AppContent() {
 
   return (
     <PassCoreShell
-      isSignedIn={Boolean(user)}
+      isSignedIn={Boolean(user && !isCustomerAccount(user))}
       theme={theme}
       onToggleTheme={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
       onSignOut={() => void handleSignOut()}
@@ -384,9 +446,10 @@ function AppContent() {
           path="/"
           element={
             <LandingPage
-              {...designProps}
               onStartDesigner={() => navigate('/disenador')}
-              onGoToDashboard={() => navigate(user ? '/dashboard' : '/login')}
+              onGoToDashboard={() => navigate(
+                user ? (isCustomerAccount(user) ? '/' : '/dashboard') : '/login'
+              )}
             />
           }
         />
@@ -412,7 +475,7 @@ function AppContent() {
           element={
             <CardDesigner
               {...designProps}
-              isRegistered={Boolean(user)}
+              isRegistered={Boolean(user && !isCustomerAccount(user))}
               saving={savingDesign}
               onSave={handleSaveDesign}
               onGoToOnboarding={() => navigate('/registro')}
@@ -424,7 +487,7 @@ function AppContent() {
           element={
             <BillingCheckout
               businessName={businessName}
-              isRegistered={Boolean(user)}
+              isRegistered={Boolean(user && !isCustomerAccount(user))}
               selectedPlan={selectedPlan}
               billingCycle={billingCycle}
               onSelectPlan={setSelectedPlan}
@@ -436,7 +499,16 @@ function AppContent() {
         />
         <Route
           path="/login"
-          element={guestOnlyPage(<OwnerLogin onSuccess={handleLogin} />)}
+          element={guestOnlyPage(
+            <OwnerLogin
+              onSuccess={handleLogin}
+              onResetPassword={handleResetPassword}
+            />
+          )}
+        />
+        <Route
+          path="/recuperar"
+          element={<PasswordRecovery onUpdatePassword={handleUpdatePassword} />}
         />
         <Route path="/terminos" element={<LegalDocument type="terms" />} />
         <Route path="/privacidad" element={<LegalDocument type="privacy" />} />
@@ -445,6 +517,7 @@ function AppContent() {
           element={protectedPage(
             <OwnerDashboard
               {...designProps}
+              businessId={workspace?.businessId ?? ''}
               ownerName={user?.user_metadata.full_name ?? ''}
               ownerEmail={user?.email ?? ''}
               cityState={cityState}
@@ -469,6 +542,15 @@ function AppContent() {
               />
             ) : null
           )}
+        />
+        <Route
+          path="/negocio/:businessId"
+          element={
+            <CustomerEnrollment
+              theme={theme}
+              onToggleTheme={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+            />
+          }
         />
         <Route
           path="/pase/:passCode"

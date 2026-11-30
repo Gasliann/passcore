@@ -16,6 +16,7 @@ import {
 } from '../lib/card-colors';
 import {
   type CardFinish,
+  type CardFrame,
   type CardPattern,
   type EmptyStampStyle,
   type StampIconKey,
@@ -35,6 +36,7 @@ export interface CardCustomizerControlsProps {
   midpointRewardTitle: string;
   badgeText: string;
   finish: CardFinish;
+  frame: CardFrame;
   pattern: CardPattern;
   stampIcon: StampIconKey;
   stampShape: StampShape;
@@ -51,6 +53,7 @@ export interface CardCustomizerControlsProps {
   onChangeMidpointRewardTitle: (value: string) => void;
   onChangeBadgeText: (value: string) => void;
   onChangeFinish: (value: CardFinish) => void;
+  onChangeFrame: (value: CardFrame) => void;
   onChangePattern: (value: CardPattern) => void;
   onChangeStampIcon: (value: StampIconKey) => void;
   onChangeStampShape: (value: StampShape) => void;
@@ -124,10 +127,20 @@ const PATTERNS: { key: CardPattern; label: string; icon: React.ReactNode }[] = [
 ];
 
 const FINISHES: { key: CardFinish; label: string; previewClass: string }[] = [
-  { key: 'matte', label: 'Mate', previewClass: 'bg-neutral-700' },
-  { key: 'metallic', label: 'Metálico', previewClass: 'bg-neutral-500' },
-  { key: 'glossy', label: 'Brillante', previewClass: 'bg-neutral-300' },
-  { key: 'brushed', label: 'Cepillado', previewClass: 'bg-neutral-600' },
+  { key: 'matte', label: 'Mate', previewClass: 'finish-preview-matte' },
+  { key: 'metallic', label: 'Metálico', previewClass: 'finish-preview-metallic' },
+  { key: 'glossy', label: 'Brillante', previewClass: 'finish-preview-glossy' },
+  { key: 'brushed', label: 'Cepillado', previewClass: 'finish-preview-brushed' },
+  { key: 'silk', label: 'Seda', previewClass: 'finish-preview-silk' },
+  { key: 'carbon', label: 'Fibra', previewClass: 'finish-preview-carbon' },
+  { key: 'holographic', label: 'Holográfico', previewClass: 'finish-preview-holographic' },
+];
+
+const FRAMES: { key: CardFrame; label: string; previewClass: string }[] = [
+  { key: 'soft', label: 'Suave', previewClass: 'border border-black/15' },
+  { key: 'outline', label: 'Contorno', previewClass: 'border-2 border-current' },
+  { key: 'accent', label: 'Acento', previewClass: 'border-2 border-[#F2541B]' },
+  { key: 'none', label: 'Sin borde', previewClass: 'border border-transparent' },
 ];
 
 function renderShapePreview(shape: StampShape) {
@@ -160,6 +173,7 @@ export function CardCustomizerControls({
   midpointRewardTitle,
   badgeText,
   finish,
+  frame,
   pattern,
   stampIcon,
   stampShape,
@@ -176,6 +190,7 @@ export function CardCustomizerControls({
   onChangeMidpointRewardTitle,
   onChangeBadgeText,
   onChangeFinish,
+  onChangeFrame,
   onChangePattern,
   onChangeStampIcon,
   onChangeStampShape,
@@ -417,7 +432,7 @@ export function CardCustomizerControls({
           <label className="block text-xs font-medium text-[#565B66]">
             Acabado superficial
           </label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
             {FINISHES.map((fin) => {
               const active = finish === fin.key;
               return (
@@ -436,6 +451,35 @@ export function CardCustomizerControls({
                     className={`h-4 w-4 shrink-0 rounded-full border border-white/25 ${fin.previewClass}`}
                   />
                   <span>{fin.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="space-y-2 border-t border-[#DEDDD8] pt-4">
+          <label className="block text-xs font-medium text-[#565B66]">
+            Estilo de marco
+          </label>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {FRAMES.map((frameItem) => {
+              const active = frame === frameItem.key;
+              return (
+                <button
+                  key={frameItem.key}
+                  type="button"
+                  onClick={() => onChangeFrame(frameItem.key)}
+                  aria-pressed={active}
+                  className={`flex cursor-pointer items-center gap-2 rounded-[10px] border px-3 py-2 text-xs font-semibold transition ${
+                    active
+                      ? 'border-[#16181D] bg-[#16181D] text-white'
+                      : 'border-[#DEDDD8] bg-[#F7F7F5] text-[#16181D] hover:bg-[#EFEFE9]'
+                  }`}
+                >
+                  <span
+                    className={`h-4 w-5 shrink-0 rounded-[4px] ${frameItem.previewClass}`}
+                  />
+                  <span>{frameItem.label}</span>
                 </button>
               );
             })}

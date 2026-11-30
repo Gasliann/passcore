@@ -89,6 +89,7 @@ textarea {
 }
 
 .passcore-app {
+  --app-header-height: 4.5rem;
   background: var(--page);
   color: var(--text);
   padding-bottom: 5.5rem;
@@ -105,7 +106,7 @@ textarea {
 .app-header-inner {
   display: flex;
   width: min(100% - 2rem, 72rem);
-  min-height: 4.5rem;
+  min-height: var(--app-header-height);
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
@@ -703,6 +704,62 @@ textarea {
   color: var(--accent-text);
 }
 
+.wallet-buttons {
+  display: grid;
+  gap: 0.65rem;
+  width: 100%;
+}
+
+.google-wallet-button,
+.apple-wallet-button {
+  display: inline-flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  border-radius: 10px;
+  border: 1px solid #16181d;
+  padding: 0.7rem 1rem;
+  font-size: 1rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.google-wallet-button {
+  background: #16181d;
+  color: #ffffff;
+}
+
+.google-wallet-button:hover:not(:disabled) {
+  background: #2b2f38;
+}
+
+.google-wallet-button:disabled,
+.apple-wallet-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.google-wallet-button svg,
+.apple-wallet-button svg {
+  width: 20px;
+  height: 20px;
+  flex: 0 0 20px;
+}
+
+.apple-wallet-button {
+  border-color: var(--border);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.apple-wallet-button span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
 .camera-frame {
   display: grid;
   gap: 0.75rem;
@@ -798,6 +855,224 @@ textarea {
 }
 
 .scanner-reset {
+  justify-self: center;
+}
+
+.business-enrollment-card {
+  display: grid;
+  gap: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
+.business-enrollment-card h2 {
+  margin: 0.25rem 0 0.5rem;
+}
+
+.business-enrollment-card > div:first-child > p,
+.customer-enrollment-note {
+  margin: 0;
+  color: var(--muted);
+}
+
+.business-enrollment-content {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  align-items: center;
+  gap: 1.25rem;
+}
+
+.business-enrollment-qr {
+  display: grid;
+  min-height: 240px;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 0.5rem;
+}
+
+.business-enrollment-qr svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.business-enrollment-link {
+  display: grid;
+  min-width: 0;
+  gap: 0.75rem;
+}
+
+.business-enrollment-link code {
+  overflow-wrap: anywhere;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.business-enrollment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+}
+
+.business-enrollment-actions > * {
+  width: auto;
+}
+
+.dashboard-metrics {
+  display: grid;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.dashboard-metrics-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.dashboard-metrics-header h2 {
+  margin: 0.25rem 0 0;
+}
+
+.dashboard-refresh {
+  width: auto;
+}
+
+.dashboard-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.dashboard-metric-card {
+  display: grid;
+  min-width: 0;
+  gap: 0.65rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  padding: 1rem;
+}
+
+.dashboard-metric-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.dashboard-metric-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-soft-text);
+}
+
+.dashboard-metric-icon svg {
+  width: 19px;
+  height: 19px;
+}
+
+.dashboard-metric-label {
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.dashboard-metric-value {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-metric-detail {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+
+.latest-pass-details {
+  display: grid;
+  width: 100%;
+  gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.latest-pass-details .secondary-button {
+  width: 100%;
+}
+
+.customer-enrollment-card {
+  display: grid;
+  width: 100%;
+  gap: 1rem;
+}
+
+.customer-enrollment-business {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 1rem;
+}
+
+.customer-enrollment-business > div {
+  display: grid;
+  gap: 0.2rem;
+}
+
+.customer-enrollment-business > div span {
+  color: var(--muted);
+}
+
+.business-enrollment-icon {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+  place-items: center;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.business-enrollment-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.customer-enrollment-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.customer-enrollment-input {
+  position: relative;
+}
+
+.customer-enrollment-input > svg {
+  position: absolute;
+  top: 50%;
+  left: 0.85rem;
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  transform: translateY(-50%);
+}
+
+.customer-enrollment-input input {
+  padding-left: 2.8rem;
+}
+
+.customer-enrollment-card .text-link {
   justify-self: center;
 }
 
@@ -1050,6 +1325,11 @@ textarea {
   padding: 1.25rem;
 }
 
+.preview-panel,
+.pass-preview-sticky {
+  z-index: 10;
+}
+
 .preview-panel > div {
   width: 100%;
 }
@@ -1097,6 +1377,48 @@ textarea {
   accent-color: #ff7a45;
 }
 
+.finish-preview-matte {
+  background: #737982;
+  box-shadow: none;
+}
+
+.finish-preview-metallic {
+  background:
+    linear-gradient(115deg, #5f656d 8%, #ffffff 22%, #777e87 38%, #f4f6f8 58%, #626871 78%, #cfd4da 92%);
+  box-shadow: inset 0 0 8px rgba(255,255,255,0.85);
+}
+
+.finish-preview-glossy {
+  background:
+    radial-gradient(circle at 25% 10%, #ffffff 0 18%, rgba(255,255,255,0.22) 32%, transparent 44%),
+    linear-gradient(135deg, #9ca4ad 0%, #ffffff 34%, #747d87 58%, #eef1f3 82%, #7d858e 100%);
+  box-shadow: inset 0 2px 5px rgba(255,255,255,0.95);
+}
+
+.finish-preview-brushed {
+  background:
+    repeating-linear-gradient(90deg, #555b64 0 1px, #f1f3f5 1px 2px, #858c95 2px 4px, #d7dbe0 4px 5px);
+}
+
+.finish-preview-silk {
+  background:
+    repeating-linear-gradient(45deg, rgba(255,255,255,0.42) 0 1px, transparent 1px 4px),
+    linear-gradient(125deg, #8d949d, #ffffff 28%, #a6adb5 48%, #f1f3f5 72%, #7d848d);
+}
+
+.finish-preview-carbon {
+  background:
+    linear-gradient(45deg, #111318 25%, #343941 25%, #343941 50%, #111318 50%, #111318 75%, #343941 75%);
+  background-size: 6px 6px;
+  box-shadow: inset 0 0 6px rgba(255,255,255,0.12);
+}
+
+.finish-preview-holographic {
+  background:
+    linear-gradient(115deg, #f25a72, #f8d66d 18%, #59ddb2 38%, #69a4f7 58%, #cf75e4 78%, #f49aaa);
+  box-shadow: inset 0 0 8px rgba(255,255,255,0.85);
+}
+
 .wallet-card [class~='bg-white'] {
   background-color: #ffffff !important;
 }
@@ -1136,9 +1458,13 @@ textarea {
     align-items: start;
   }
 
+  .dashboard-metrics-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
   .preview-panel {
     position: sticky;
-    top: 6rem;
+    top: calc(var(--app-header-height) + 1rem);
   }
 
   .mobile-nav {
@@ -1146,9 +1472,29 @@ textarea {
   }
 }
 
+@media (min-width: 1024px) {
+  .pass-preview-sticky {
+    position: sticky;
+    top: calc(var(--app-header-height) + 1rem);
+  }
+}
+
 @media (max-width: 767px) {
   .app-header-inner {
     width: calc(100% - 2rem);
+  }
+
+  .business-enrollment-content {
+    grid-template-columns: 1fr;
+  }
+
+  .business-enrollment-qr {
+    width: min(100%, 260px);
+    justify-self: center;
+  }
+
+  .business-enrollment-actions > * {
+    width: 100%;
   }
 
   .desktop-nav {

@@ -1,18 +1,22 @@
 import { useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowRight, CheckCircle2, LockKeyhole } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+import { getUserFacingError } from '../lib/errors';
 
 interface OwnerLoginProps {
   onSuccess: (email: string, password: string) => Promise<void>;
+  onResetPassword: (email: string) => Promise<void>;
 }
 
-export function OwnerLogin({ onSuccess }: OwnerLoginProps) {
+export function OwnerLogin({ onSuccess, onResetPassword }: OwnerLoginProps) {
   const location = useLocation();
   const notice = (location.state as { notice?: string } | null)?.notice;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
+  const [resetNotice, setResetNotice] = useState('');
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -21,13 +25,27 @@ export function OwnerLogin({ onSuccess }: OwnerLoginProps) {
     try {
       await onSuccess(email.trim().toLowerCase(), password);
     } catch (reason) {
-      setError(
-        reason instanceof Error
-          ? reason.message
-          : 'No pudimos iniciar sesión. Revisa tus datos e inténtalo de nuevo.'
-      );
+      setError(getUserFacingError(reason, 'iniciar sesión'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleResetPassword = async () => {
+    setError('');
+    setResetNotice('');
+    if (!email.trim()) {
+      setError('Escribe tu correo antes de solicitar el restablecimiento.');
+      return;
+    }
+    setResetBusy(true);
+    try {
+      await onResetPassword(email.trim().toLowerCase());
+      setResetNotice('Si existe una cuenta con ese correo, recibirás un enlace para cambiar la contraseña.');
+    } catch (reason) {
+      setError(getUserFacingError(reason, 'enviar el enlace de recuperación'));
+    } finally {
+      setResetBusy(false);
     }
   };
 
@@ -70,9 +88,22 @@ export function OwnerLogin({ onSuccess }: OwnerLoginProps) {
             <AlertCircle aria-hidden="true" />{error}
           </p>
         )}
+        {resetNotice && (
+          <p className="status-message status-success" role="status">
+            <CheckCircle2 aria-hidden="true" />{resetNotice}
+          </p>
+        )}
         <button className="primary-button" type="submit" disabled={busy}>
           {busy ? 'Entrando…' : 'Iniciar sesión'}
           {!busy && <ArrowRight aria-hidden="true" />}
+        </button>
+        <button
+          className="text-link"
+          type="button"
+          onClick={() => void handleResetPassword()}
+          disabled={busy || resetBusy}
+        >
+          {resetBusy ? 'Enviando enlace…' : 'Olvidé mi contraseña'}
         </button>
         <p className="form-footnote">
           ¿Aún no tienes cuenta? <Link to="/registro">Crea tu cuenta</Link>

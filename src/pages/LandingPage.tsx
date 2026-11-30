@@ -1,55 +1,15 @@
+import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Palette, QrCode, Smartphone } from 'lucide-react';
-import {
-  WalletCardPreview,
-  type CardFinish,
-  type CardPattern,
-  type EmptyStampStyle,
-  type StampIconKey,
-  type StampShape,
-} from '../components/WalletCardPreview';
+import { WalletCardPreview } from '../components/WalletCardPreview';
+import { createRandomDemoPass } from '../lib/random-card-design';
 
 export interface LandingPageProps {
-  businessName: string;
-  branchName: string;
-  maxStamps: number;
-  bgColor: string;
-  accentColor: string;
-  rewardTitle: string;
-  midpointRewardEnabled: boolean;
-  midpointRewardTitle: string;
-  badgeText: string;
-  finish: CardFinish;
-  pattern: CardPattern;
-  stampIcon: StampIconKey;
-  stampShape: StampShape;
-  emptyStampStyle: EmptyStampStyle;
-  emptyBorderDashed: boolean;
-  showQr: boolean;
   onStartDesigner: () => void;
   onGoToDashboard: () => void;
 }
 
-export function LandingPage({
-  businessName,
-  branchName,
-  maxStamps,
-  bgColor,
-  accentColor,
-  rewardTitle,
-  midpointRewardEnabled,
-  midpointRewardTitle,
-  badgeText,
-  finish,
-  pattern,
-  stampIcon,
-  stampShape,
-  emptyStampStyle,
-  emptyBorderDashed,
-  showQr,
-  onStartDesigner,
-  onGoToDashboard,
-}: LandingPageProps) {
-  const sampleStamps = Math.min(maxStamps, Math.max(1, Math.ceil(maxStamps * 0.4)));
+export function LandingPage({ onStartDesigner, onGoToDashboard }: LandingPageProps) {
+  const [demoPass] = useState(createRandomDemoPass);
 
   return (
     <div className="mx-auto max-w-6xl px-6 py-12 text-[#16181D]">
@@ -120,30 +80,35 @@ export function LandingPage({
             <span>Vista previa del pase</span>
             <span className="inline-flex items-center gap-1 text-[#15803D]">
               <CheckCircle2 className="h-3.5 w-3.5" />
-              <span>En vivo</span>
+              <span>Demo aleatoria</span>
             </span>
           </div>
 
           <WalletCardPreview
-            businessName={businessName}
-            branchName={branchName}
-            stamps={sampleStamps}
-            maxStamps={maxStamps}
-            bgColor={bgColor}
-            accentColor={accentColor}
-            passCode="PASSCORE-DEMO"
-            rewardTitle={rewardTitle}
-            midpointRewardEnabled={midpointRewardEnabled}
-            midpointRewardTitle={midpointRewardTitle}
-            badgeText={badgeText}
-            finish={finish}
-            pattern={pattern}
-            stampIcon={stampIcon}
-            stampShape={stampShape}
-            emptyStampStyle={emptyStampStyle}
-            emptyBorderDashed={emptyBorderDashed}
-            showQr={showQr}
+            businessName={demoPass.businessName}
+            branchName={demoPass.branchName}
+            stamps={demoPass.stamps}
+            maxStamps={demoPass.maxStamps}
+            bgColor={demoPass.bgColor}
+            accentColor={demoPass.accentColor}
+            passCode={demoPass.code}
+            rewardTitle={demoPass.rewardTitle}
+            midpointRewardEnabled={demoPass.midpointRewardEnabled}
+            midpointRewardTitle={demoPass.midpointRewardTitle}
+            badgeText={demoPass.badgeText}
+            finish={demoPass.finish}
+            frame={demoPass.frame}
+            pattern={demoPass.pattern}
+            stampIcon={demoPass.stampIcon}
+            stampShape={demoPass.stampShape}
+            emptyStampStyle={demoPass.emptyStampStyle}
+            emptyBorderDashed={demoPass.emptyBorderDashed}
+            showQr={true}
           />
+          <p className="mt-3 text-center text-xs text-[#565B66]">
+            Ejemplo aleatorio de {demoPass.businessCategory.toLowerCase()}; diseño, negocio,
+            sucursal, recompensa, progreso y QR cambian al volver a abrir la página.
+          </p>
         </div>
       </section>
     </div>

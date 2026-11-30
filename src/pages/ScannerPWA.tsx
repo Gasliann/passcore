@@ -21,6 +21,7 @@ import {
   createCustomerPass,
   loadCustomerPass,
   redeemReward,
+  syncGoogleWalletPass,
   type CustomerPass,
 } from '../lib/supabase';
 
@@ -169,9 +170,16 @@ export function ScannerPWA({
     try {
       const stamps = await awardStamp(customerPass.code, branchId);
       setCustomerPass({ ...customerPass, stamps });
-      setNotice(stamps >= maxStamps
+      let walletSyncNotice = '';
+      try {
+        await syncGoogleWalletPass(customerPass.code);
+      } catch (reason: unknown) {
+        console.warn('No pudimos sincronizar Google Wallet:', reason);
+        walletSyncNotice = ' Google Wallet no pudo actualizarse automáticamente.';
+      }
+      setNotice((stamps >= maxStamps
         ? `Sello registrado. El pase ya completó los ${maxStamps} sellos y puede canjearse.`
-        : `Sello registrado. Lleva ${stamps} de ${maxStamps}.`);
+        : `Sello registrado. Lleva ${stamps} de ${maxStamps}.`) + walletSyncNotice);
     } catch (reason) {
       setError(getUserFacingError(reason, 'registrar el sello'));
     } finally {
@@ -191,7 +199,14 @@ export function ScannerPWA({
         stamps: 0,
         completedCycles: customerPass.completedCycles + 1,
       });
-      setNotice(`Recompensa canjeada: ${rewardTitle}. La tarjeta empieza un nuevo ciclo.`);
+      let walletSyncNotice = '';
+      try {
+        await syncGoogleWalletPass(customerPass.code);
+      } catch (reason: unknown) {
+        console.warn('No pudimos sincronizar Google Wallet:', reason);
+        walletSyncNotice = ' Google Wallet no pudo actualizarse automáticamente.';
+      }
+      setNotice(`Recompensa canjeada: ${rewardTitle}. La tarjeta empieza un nuevo ciclo.${walletSyncNotice}`);
     } catch (reason) {
       setError(getUserFacingError(reason, 'registrar el canje'));
     } finally {

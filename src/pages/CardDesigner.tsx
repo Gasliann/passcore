@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import { AlertCircle, ArrowRight, CheckCircle2, Shuffle } from 'lucide-react';
 import { CardCustomizerControls } from '../components/CardCustomizerControls';
+import { getUserFacingError } from '../lib/errors';
+import { createRandomCardDesign } from '../lib/random-card-design';
 import {
   WalletCardPreview,
   type CardFinish,
+  type CardFrame,
   type CardPattern,
   type EmptyStampStyle,
   type StampIconKey,
@@ -25,6 +28,7 @@ interface CardDesignerProps {
   midpointRewardTitle: string;
   badgeText: string;
   finish: CardFinish;
+  frame: CardFrame;
   pattern: CardPattern;
   stampIcon: StampIconKey;
   stampShape: StampShape;
@@ -41,83 +45,13 @@ interface CardDesignerProps {
   onChangeMidpointRewardTitle: (value: string) => void;
   onChangeBadgeText: (value: string) => void;
   onChangeFinish: (value: CardFinish) => void;
+  onChangeFrame: (value: CardFrame) => void;
   onChangePattern: (value: CardPattern) => void;
   onChangeStampIcon: (value: StampIconKey) => void;
   onChangeStampShape: (value: StampShape) => void;
   onChangeEmptyStampStyle: (value: EmptyStampStyle) => void;
   onChangeEmptyBorderDashed: (value: boolean) => void;
   onChangeShowQr: (value: boolean) => void;
-}
-
-const RANDOM_BGS = [
-  '#16181D',
-  '#232730',
-  '#2B1B17',
-  '#3A2318',
-  '#132A22',
-  '#1E2918',
-  '#10213A',
-  '#33121E',
-  '#1E293B',
-  '#EFECE6',
-  '#F7F7F5',
-  '#FFFFFF',
-];
-const RANDOM_ACCENTS = [
-  '#F2541B',
-  '#D97706',
-  '#CA8A04',
-  '#65A30D',
-  '#15803D',
-  '#0D9488',
-  '#0284C7',
-  '#2563EB',
-  '#DB2777',
-  '#E11D48',
-];
-const RANDOM_ICONS: StampIconKey[] = [
-  'coffee',
-  'star',
-  'flame',
-  'award',
-  'gift',
-  'heart',
-  'crown',
-  'zap',
-  'cupSoda',
-  'utensils',
-  'iceCream',
-  'cake',
-  'shoppingBag',
-  'gem',
-  'leaf',
-  'smile',
-];
-const RANDOM_SHAPES: StampShape[] = [
-  'rounded',
-  'circle',
-  'squircle',
-  'square',
-  'diamond',
-  'pill',
-];
-const RANDOM_PATTERNS: CardPattern[] = [
-  'none',
-  'dots',
-  'grid',
-  'diagonal',
-  'waves',
-];
-const RANDOM_FINISHES: CardFinish[] = [
-  'matte',
-  'metallic',
-  'glossy',
-  'brushed',
-];
-const RANDOM_EMPTY_STYLES: EmptyStampStyle[] = ['numbers', 'dots', 'clean'];
-
-function pickRandom<T>(arr: T[]): T {
-  return arr[Math.floor(Math.random() * arr.length)];
 }
 
 export function CardDesigner({
@@ -135,6 +69,7 @@ export function CardDesigner({
   midpointRewardTitle,
   badgeText,
   finish,
+  frame,
   pattern,
   stampIcon,
   stampShape,
@@ -151,6 +86,7 @@ export function CardDesigner({
   onChangeMidpointRewardTitle,
   onChangeBadgeText,
   onChangeFinish,
+  onChangeFrame,
   onChangePattern,
   onChangeStampIcon,
   onChangeStampShape,
@@ -170,21 +106,21 @@ export function CardDesigner({
       await onSave();
       setSaveMessage('Diseño guardado correctamente.');
     } catch (reason) {
-      setSaveError(
-        reason instanceof Error ? reason.message : 'No pudimos guardar tu diseño.'
-      );
+      setSaveError(getUserFacingError(reason, 'guardar tu diseño'));
     }
   };
 
   const handleRandomizeLook = () => {
-    onChangeBgColor(pickRandom(RANDOM_BGS));
-    onChangeAccentColor(pickRandom(RANDOM_ACCENTS));
-    onChangeStampIcon(pickRandom(RANDOM_ICONS));
-    onChangeStampShape(pickRandom(RANDOM_SHAPES));
-    onChangePattern(pickRandom(RANDOM_PATTERNS));
-    onChangeFinish(pickRandom(RANDOM_FINISHES));
-    onChangeEmptyStampStyle(pickRandom(RANDOM_EMPTY_STYLES));
-    onChangeEmptyBorderDashed(Math.random() > 0.5);
+    const design = createRandomCardDesign();
+    onChangeBgColor(design.bgColor);
+    onChangeAccentColor(design.accentColor);
+    onChangeStampIcon(design.stampIcon);
+    onChangeStampShape(design.stampShape);
+    onChangePattern(design.pattern);
+    onChangeFinish(design.finish);
+    onChangeFrame(design.frame);
+    onChangeEmptyStampStyle(design.emptyStampStyle);
+    onChangeEmptyBorderDashed(design.emptyBorderDashed);
   };
 
   return (
@@ -265,6 +201,7 @@ export function CardDesigner({
             midpointRewardTitle={midpointRewardTitle}
             badgeText={badgeText}
             finish={finish}
+            frame={frame}
             pattern={pattern}
             stampIcon={stampIcon}
             stampShape={stampShape}
@@ -281,6 +218,7 @@ export function CardDesigner({
             onChangeMidpointRewardTitle={onChangeMidpointRewardTitle}
             onChangeBadgeText={onChangeBadgeText}
             onChangeFinish={onChangeFinish}
+            onChangeFrame={onChangeFrame}
             onChangePattern={onChangePattern}
             onChangeStampIcon={onChangeStampIcon}
             onChangeStampShape={onChangeStampShape}
@@ -290,7 +228,7 @@ export function CardDesigner({
           />
         </div>
 
-        <div className="flex min-w-0 flex-col items-center rounded-[12px] border border-[#DEDDD8] bg-white p-5 sm:p-6 lg:sticky lg:top-6 lg:col-span-5">
+        <div className="pass-preview-sticky flex min-w-0 flex-col items-center rounded-[12px] border border-[#DEDDD8] bg-white p-5 sm:p-6 lg:sticky lg:col-span-5">
           <div className="mb-4 flex w-full min-w-0 flex-wrap items-center justify-between gap-2">
             <span className="text-[11px] font-semibold uppercase tracking-widest text-[#565B66]">
               Vista previa en vivo
@@ -322,6 +260,7 @@ export function CardDesigner({
             midpointRewardTitle={midpointRewardTitle}
             badgeText={badgeText}
             finish={finish}
+            frame={frame}
             pattern={pattern}
             stampIcon={stampIcon}
             stampShape={stampShape}
