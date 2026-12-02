@@ -378,7 +378,7 @@ export function CardCustomizerControls({
           <label className="block text-xs font-medium text-[#565B66]">
             Forma de la casilla
           </label>
-          <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          <div className="grid grid-cols-3 gap-2">
             {STAMP_SHAPES.map((shapeItem) => {
               const active = stampShape === shapeItem.key;
               return (
@@ -387,14 +387,16 @@ export function CardCustomizerControls({
                   type="button"
                   onClick={() => onChangeStampShape(shapeItem.key)}
                   aria-pressed={active}
-                  className={`flex cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border px-2 py-2.5 text-[11px] font-medium transition ${
+                  className={`flex w-full min-w-0 cursor-pointer flex-col items-center justify-center gap-1 rounded-[10px] border px-1.5 py-2.5 text-[11px] font-medium transition ${
                     active
                       ? 'border-[#16181D] bg-[#16181D] text-white'
                       : 'border-[#DEDDD8] bg-[#F7F7F5] text-[#16181D] hover:bg-[#EFEFE9]'
                   }`}
                 >
                   {renderShapePreview(shapeItem.key)}
-                  <span>{shapeItem.label}</span>
+                  <span className="min-w-0 max-w-full break-words text-center leading-tight">
+                    {shapeItem.label}
+                  </span>
                 </button>
               );
             })}
@@ -405,7 +407,7 @@ export function CardCustomizerControls({
           <label className="block text-xs font-medium text-[#565B66]">
             Patrón de fondo
           </label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {PATTERNS.map((pat) => {
               const active = pattern === pat.key;
               return (
@@ -414,14 +416,16 @@ export function CardCustomizerControls({
                   type="button"
                   onClick={() => onChangePattern(pat.key)}
                   aria-pressed={active}
-                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-3 py-2 text-xs font-semibold transition ${
+                  className={`flex w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 py-2 text-xs font-semibold transition ${
                     active
                       ? 'border-[#16181D] bg-[#16181D] text-white'
                       : 'border-[#DEDDD8] bg-[#F7F7F5] text-[#16181D] hover:bg-[#EFEFE9]'
                   }`}
                 >
-                  {pat.icon}
-                  <span>{pat.label}</span>
+                  <span className="shrink-0">{pat.icon}</span>
+                  <span className="min-w-0 break-words text-center leading-tight">
+                    {pat.label}
+                  </span>
                 </button>
               );
             })}
@@ -432,7 +436,7 @@ export function CardCustomizerControls({
           <label className="block text-xs font-medium text-[#565B66]">
             Acabado superficial
           </label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {FINISHES.map((fin) => {
               const active = finish === fin.key;
               return (
@@ -441,7 +445,7 @@ export function CardCustomizerControls({
                   type="button"
                   onClick={() => onChangeFinish(fin.key)}
                   aria-pressed={active}
-                  className={`flex cursor-pointer items-center gap-2 rounded-[10px] border px-3 py-2 text-xs font-semibold transition ${
+                  className={`flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-[10px] border px-2 py-2 text-xs font-semibold transition ${
                     active
                       ? 'border-[#16181D] bg-[#16181D] text-white'
                       : 'border-[#DEDDD8] bg-[#F7F7F5] text-[#16181D] hover:bg-[#EFEFE9]'
@@ -450,7 +454,7 @@ export function CardCustomizerControls({
                   <span
                     className={`h-4 w-4 shrink-0 rounded-full border border-white/25 ${fin.previewClass}`}
                   />
-                  <span>{fin.label}</span>
+                  <span className="min-w-0 break-words leading-tight">{fin.label}</span>
                 </button>
               );
             })}
@@ -461,7 +465,7 @@ export function CardCustomizerControls({
           <label className="block text-xs font-medium text-[#565B66]">
             Estilo de marco
           </label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-2">
             {FRAMES.map((frameItem) => {
               const active = frame === frameItem.key;
               return (
@@ -470,7 +474,7 @@ export function CardCustomizerControls({
                   type="button"
                   onClick={() => onChangeFrame(frameItem.key)}
                   aria-pressed={active}
-                  className={`flex cursor-pointer items-center gap-2 rounded-[10px] border px-3 py-2 text-xs font-semibold transition ${
+                  className={`flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-[10px] border px-2 py-2 text-xs font-semibold transition ${
                     active
                       ? 'border-[#16181D] bg-[#16181D] text-white'
                       : 'border-[#DEDDD8] bg-[#F7F7F5] text-[#16181D] hover:bg-[#EFEFE9]'
@@ -479,7 +483,7 @@ export function CardCustomizerControls({
                   <span
                     className={`h-4 w-5 shrink-0 rounded-[4px] ${frameItem.previewClass}`}
                   />
-                  <span>{frameItem.label}</span>
+                  <span className="min-w-0 break-words leading-tight">{frameItem.label}</span>
                 </button>
               );
             })}
@@ -521,14 +525,14 @@ export function CardCustomizerControls({
                   type="button"
                   onClick={() => onChangeEmptyStampStyle(opt.key)}
                   aria-pressed={active}
-                  className={`flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-3 py-2 text-xs font-semibold transition ${
+                  className={`flex w-full min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border px-2 py-2 text-xs font-semibold transition ${
                     active
                       ? 'border-[#16181D] bg-[#16181D] text-white'
                       : 'border-[#DEDDD8] bg-[#F7F7F5] text-[#16181D] hover:bg-[#EFEFE9]'
                   }`}
                 >
-                  {opt.icon}
-                  <span>{opt.label}</span>
+                  <span className="shrink-0">{opt.icon}</span>
+                  <span className="min-w-0 break-words text-center leading-tight">{opt.label}</span>
                 </button>
               );
             })}
