@@ -14,7 +14,7 @@ El producto está planteado como un servicio comercial para negocios, pero el c�
 
 ## Estado del producto
 
-La aplicación ya incluye registro e inicio de sesión con Supabase, configuración del negocio y del programa, un panel, escaneo de pases, registro de sellos y canjes mediante funciones de base de datos, y una vista pública del pase.
+La aplicación ya incluye registro e inicio de sesión con Supabase, configuración del negocio y del programa, un panel con métricas mensuales por sucursal y exportación interactiva a Excel, escaneo de pases, registro de sellos y canjes mediante funciones de base de datos, y una vista pública del pase.
 
 Todavía no están implementados:
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   AlertCircle,
+  BarChart3,
   CheckCircle2,
   Copy,
   Download,
@@ -15,6 +16,7 @@ import {
 import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { CardCustomizerControls } from '../components/CardCustomizerControls';
+import { BusinessInsights } from '../components/BusinessInsights';
 import { getUserFacingError } from '../lib/errors';
 import {
   getGoogleWalletEnrollmentUrl,
@@ -181,6 +183,9 @@ export function OwnerDashboard(props: OwnerDashboardProps) {
 
       <div className="dashboard-actions">
         <Link className="secondary-button" to="/scanner">Abrir escáner</Link>
+        <a className="secondary-button" href="#business-insights">
+          <BarChart3 aria-hidden="true" /> Informes y Excel
+        </a>
         <Link className="secondary-button" to="/planes">Ver planes</Link>
         <button className="text-link" type="button" onClick={props.onSignOut}>Cerrar sesión</button>
       </div>
@@ -234,6 +239,8 @@ export function OwnerDashboard(props: OwnerDashboardProps) {
           </div>
         </div>
       </section>
+
+      <BusinessInsights businessId={props.businessId} />
 
       <section className="dashboard-metrics" aria-labelledby="dashboard-metrics-title">
         <div className="dashboard-metrics-header">
