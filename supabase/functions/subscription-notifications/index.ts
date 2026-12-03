@@ -10,6 +10,19 @@ function json(data: unknown, status = 200) {
   });
 }
 
+function constantTimeEqual(expected: string, provided: string) {
+  const encoder = new TextEncoder();
+  const expectedBytes = encoder.encode(expected);
+  const providedBytes = encoder.encode(provided);
+  if (expectedBytes.length !== providedBytes.length) return false;
+
+  let mismatch = 0;
+  for (let i = 0; i < expectedBytes.length; i++) {
+    mismatch |= expectedBytes[i] ^ providedBytes[i];
+  }
+  return mismatch === 0;
+}
+
 function escapeHtml(value: string) {
   return value
     .replace(/&/g, '&amp;')
@@ -93,6 +106,14 @@ Deno.serve(async (request) => {
   }
   if (request.method !== 'POST') return json({ error: 'Método no permitido.' }, 405);
 
+  const cronSecret = Deno.env.get('SUBSCRIPTION_NOTIFICATIONS_SECRET')?.trim() ?? '';
+  if (new TextEncoder().encode(cronSecret).length < 32) {
+    return json({ error: 'El servicio de avisos no está configurado.' }, 503);
+  }
+  if (!constantTimeEqual(cronSecret, request.headers.get('x-cron-secret') ?? '')) {
+    return json({ error: 'No autorizado.' }, 401);
+  }
+
   try {
     const supabaseUrl = Deno.env.get('SUPABASE_URL');
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
@@ -117,7 +138,7 @@ Deno.serve(async (request) => {
       { method: 'POST', body: '{}' },
     );
     if (!queueResponse.ok) {
-      throw new Error(`No se pudo preparar la cola (${queueResponse.status}): ${await queueResponse.text()}`);
+      throw new Error(`No se pudo preparar la cola (${queueResponse.status}).`);
     }
 
     const pendingResponse = await serviceRequest(
@@ -127,7 +148,7 @@ Deno.serve(async (request) => {
       { method: 'POST', body: '{}' },
     );
     if (!pendingResponse.ok) {
-      throw new Error(`No se pudo consultar la cola (${pendingResponse.status}): ${await pendingResponse.text()}`);
+      throw new Error(`No se pudo consultar la cola (${pendingResponse.status}).`);
     }
 
     const notifications = await pendingResponse.json();
@@ -235,7 +256,7 @@ Deno.serve(async (request) => {
         });
 
         if (!sendResponse.ok) {
-          throw new Error(`Resend respondió ${sendResponse.status}: ${await sendResponse.text()}`);
+          throw new Error(`Resend respondió ${sendResponse.status}.`);
         }
 
         await serviceRequest(
@@ -253,7 +274,7 @@ Deno.serve(async (request) => {
           },
         );
         sent += 1;
-      } catch (error) {
+      } catch {
         failed += 1;
         await serviceRequest(
           supabaseUrl,
@@ -263,7 +284,7 @@ Deno.serve(async (request) => {
             method: 'PATCH',
             body: JSON.stringify({
               status: 'failed',
-              error_message: error instanceof Error ? error.message : 'Error desconocido.',
+              error_message: 'No se pudo enviar el aviso.',
             }),
           },
         );
@@ -271,10 +292,12 @@ Deno.serve(async (request) => {
     }
 
     return json({ sent, failed });
-  } catch (error) {
-    console.error(error);
+  } catch {
+    const requestId = crypto.randomUUID();
+    console.error(`[subscription-notifications:${requestId}] Notification dispatch failed.`);
     return json({
-      error: error instanceof Error ? error.message : 'No se pudieron enviar los avisos.',
+      error: 'No se pudieron procesar los avisos.',
+      requestId,
     }, 500);
   }
 });

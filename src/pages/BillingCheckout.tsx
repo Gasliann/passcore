@@ -1,5 +1,8 @@
-import { AlertTriangle, Check, ChevronLeft, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { AlertTriangle, Check, ChevronLeft, LoaderCircle, Sparkles } from 'lucide-react';
+import { PaymentGatewaySelector, type PaymentMethod } from '../components/PaymentGatewaySelector';
 import { featureFlags } from '../lib/features';
+import { useSearchParams } from 'react-router-dom';
 
 export type PlanId = 'starter' | 'growth' | 'pro';
 export type BillingCycle = 'monthly' | 'annual';
@@ -55,6 +58,9 @@ interface BillingCheckoutProps {
   onChangeBillingCycle: (cycle: BillingCycle) => void;
   onGoToOnboarding: () => void;
   onGoToDashboard: () => void;
+  onStartCheckout: (provider: PaymentMethod) => void;
+  checkoutBusy: boolean;
+  checkoutError: string;
 }
 
 export function BillingCheckout({
@@ -66,7 +72,13 @@ export function BillingCheckout({
   onChangeBillingCycle,
   onGoToOnboarding,
   onGoToDashboard,
+  onStartCheckout,
+  checkoutBusy,
+  checkoutError,
 }: BillingCheckoutProps) {
+  const [selectedProvider, setSelectedProvider] = useState<PaymentMethod>('mercadopago');
+  const [searchParams] = useSearchParams();
+  const checkoutResult = searchParams.get('checkout');
   const selected = PLANS.find((plan) => plan.id === selectedPlan) ?? PLANS[1];
   const monthlyPrice =
     billingCycle === 'annual'
@@ -88,8 +100,25 @@ export function BillingCheckout({
       <div className="screen-heading">
         <span className="eyebrow">Planes</span>
         <h1>Un plan que se adapta a {businessName || 'tu negocio'}</h1>
-        <p>Compara opciones. No te cobraremos ni activaremos un plan desde esta pantalla.</p>
+        <p>
+          {featureFlags.payments
+            ? 'Elige tu plan y continúa con Mercado Pago o PayPal.'
+            : 'Consulta los planes y precios. El pago todavía no está disponible.'}
+        </p>
       </div>
+      {checkoutResult === 'returned' && (
+        <p className="status-message status-warning" role="status">
+          <AlertTriangle aria-hidden="true" />
+          La pasarela recibió tu respuesta. La suscripción se activa cuando el backend verifica la notificación de pago.
+          Si no aparece activa enseguida, revisa el dashboard en unos momentos.
+        </p>
+      )}
+      {checkoutResult === 'cancelled' && (
+        <p className="status-message status-warning" role="status">
+          <AlertTriangle aria-hidden="true" />
+          Cancelaste el checkout. No se activó ningún cobro desde esta sesión.
+        </p>
+      )}
 
       <div className="billing-cycle" role="group" aria-label="Periodo de pago">
         <button
@@ -165,21 +194,50 @@ export function BillingCheckout({
             {billingCycle === 'annual' ? ' al año' : ' al mes'}
           </p>
         </div>
-        <p className="status-message status-warning" role="status">
-          <AlertTriangle aria-hidden="true" />
-          <span>
-            {featureFlags.payments
-              ? 'La pasarela está habilitada, pero no se ha iniciado un cobro desde esta pantalla.'
-              : 'El cobro con Mercado Pago o PayPal aún no está conectado. No ingreses datos de pago: este plan seguirá pendiente.'}
-          </span>
-        </p>
-        <button
-          className="primary-button"
-          type="button"
-          onClick={() => (isRegistered ? onGoToDashboard() : onGoToOnboarding())}
-        >
-          {isRegistered ? 'Volver a mi negocio' : 'Crear mi cuenta'}
-        </button>
+        {isRegistered && featureFlags.payments ? (
+          <>
+            <PaymentGatewaySelector
+              selectedMethod={selectedProvider}
+              totalCharge={totalPrice}
+              planName={selected.name}
+              onSelectMethod={setSelectedProvider}
+            />
+            {checkoutError && (
+              <p className="status-message status-error" role="alert">
+                <AlertTriangle aria-hidden="true" />{checkoutError}
+              </p>
+            )}
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => onStartCheckout(selectedProvider)}
+              disabled={checkoutBusy}
+            >
+              {checkoutBusy && <LoaderCircle className="spin" aria-hidden="true" />}
+              {checkoutBusy ? 'Preparando el pago…' : `Continuar con ${selectedProvider === 'paypal' ? 'PayPal' : 'Mercado Pago'}`}
+            </button>
+          </>
+        ) : (
+          <>
+            <p className="status-message status-warning" role="status">
+              <AlertTriangle aria-hidden="true" />
+              <span>
+                {!isRegistered
+                  ? featureFlags.payments
+                    ? 'Crea tu cuenta e inicia sesión para iniciar el pago. Las credenciales de las pasarelas deben configurarse en Supabase, nunca en el navegador.'
+                    : 'Crea tu cuenta para guardar la configuración de tu negocio. El pago todavía no está disponible.'
+                  : 'El checkout está preparado, pero sigue desactivado hasta configurar los secretos y desplegar las funciones de pago.'}
+              </span>
+            </p>
+            <button
+              className="primary-button"
+              type="button"
+              onClick={() => (isRegistered ? onGoToDashboard() : onGoToOnboarding())}
+            >
+              {isRegistered ? 'Volver a mi negocio' : 'Crear mi cuenta'}
+            </button>
+          </>
+        )}
       </div>
     </section>
   );

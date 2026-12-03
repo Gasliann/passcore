@@ -37,22 +37,17 @@ export const supabase =
     ? createClient(supabaseUrl, supabaseAnonKey)
     : null;
 
-export function getGoogleWalletEnrollmentUrl(businessId: string) {
-  if (!supabaseUrl || !businessId) {
-    throw new Error('No pudimos preparar el enlace de Google Wallet.');
-  }
-  const url = new URL('/functions/v1/google-wallet-save-link', supabaseUrl);
-  url.searchParams.set('businessId', businessId);
-  return url.toString();
-}
-
 export interface BusinessWorkspace {
   businessId: string;
   businessName: string;
   businessCategory: string;
   cityState: string;
+  branches: BusinessBranch[];
   branchId: string;
   branchName: string;
+  planId: 'starter' | 'growth' | 'pro';
+  maxBranches: number;
+  campaignsEnabled: boolean;
   maxStamps: number;
   rewardTitle: string;
   midpointRewardEnabled: boolean;
@@ -73,6 +68,29 @@ export interface BusinessWorkspace {
   };
 }
 
+export interface BusinessBranch {
+  id: string;
+  name: string;
+}
+
+export interface BusinessCampaign {
+  id: string;
+  title: string;
+  message: string;
+  branchId: string | null;
+  branchName?: string | null;
+  startsAt: string;
+  endsAt: string | null;
+  status: 'active' | 'paused' | 'ended';
+}
+
+export interface BusinessBranchActivity {
+  branchId: string;
+  branchName: string;
+  stampsThisMonth: number;
+  rewardsThisMonth: number;
+}
+
 export interface CustomerPass {
   code: string;
   stamps: number;
@@ -88,6 +106,7 @@ export interface BusinessDashboardMetrics {
 }
 
 export interface PublicCustomerPass extends CustomerPass {
+  businessId: string;
   businessName: string;
   branchName: string;
   maxStamps: number;
@@ -107,6 +126,14 @@ export interface PublicBusinessEnrollment {
   midpointRewardTitle: string;
   design: BusinessWorkspace['design'];
   subscriptionBlocked: boolean;
+}
+
+export interface PublicBusinessCampaign {
+  id: string;
+  title: string;
+  message: string;
+  branchName: string | null;
+  endsAt: string | null;
 }
 
 export function requireSupabase() {
@@ -139,9 +166,10 @@ export async function loadBusinessWorkspace(
   if (!business) return null;
 
   const [
-    { data: branch, error: branchError },
+    { data: branchesData, error: branchesError },
     { data: program, error: programError },
     { data: subscriptionState, error: subscriptionStateError },
+    { data: entitlementsData, error: entitlementsError },
   ] =
     await Promise.all([
       client
@@ -149,9 +177,7 @@ export async function loadBusinessWorkspace(
         .select('id, name')
         .eq('business_id', business.id)
         .eq('is_active', true)
-        .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle(),
+        .order('created_at', { ascending: true }),
       client
         .from('loyalty_programs')
         .select(
@@ -162,20 +188,35 @@ export async function loadBusinessWorkspace(
       client.rpc('is_business_subscription_active', {
         p_business_id: business.id,
       }),
+      client.rpc('get_business_plan_entitlements', {
+        p_business_id: business.id,
+      }),
     ]);
 
-  if (branchError) throw branchError;
+  if (branchesError) throw branchesError;
   if (programError) throw programError;
   if (subscriptionStateError) throw subscriptionStateError;
-  if (!branch || !program) return null;
+  if (entitlementsError) throw entitlementsError;
+  const branches: BusinessBranch[] = (branchesData ?? []).map((branch) => ({
+    id: branch.id,
+    name: branch.name,
+  }));
+  if (!branches.length || !program) return null;
+  const storedBranchId = window.localStorage.getItem(`passcore:branch:${business.id}`);
+  const branch = branches.find((candidate) => candidate.id === storedBranchId) ?? branches[0];
+  const entitlements = Array.isArray(entitlementsData) ? entitlementsData[0] : null;
 
   return {
     businessId: business.id,
     businessName: business.name,
     businessCategory: business.category ?? '',
     cityState: business.city_state ?? '',
+    branches,
     branchId: branch.id,
     branchName: branch.name,
+    planId: entitlements?.plan_id ?? 'starter',
+    maxBranches: entitlements?.max_branches ?? 1,
+    campaignsEnabled: entitlements?.campaigns_enabled === true,
     maxStamps: program.max_stamps,
     rewardTitle: program.reward_title,
     midpointRewardEnabled: program.midpoint_reward_enabled,
@@ -183,6 +224,139 @@ export async function loadBusinessWorkspace(
     subscriptionBlocked: subscriptionState === false,
     design: program.design ?? {},
   };
+}
+
+export async function createBusinessBranch(businessId: string, name: string) {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('create_business_branch', {
+    p_business_id: businessId,
+    p_name: name,
+  });
+  if (error) throw error;
+  const branch = Array.isArray(data) ? data[0] : null;
+  if (!branch?.id || !branch?.name) {
+    throw new Error('No pudimos crear la sucursal.');
+  }
+  return { id: branch.id as string, name: branch.name as string };
+}
+
+export async function deactivateBusinessBranch(branchId: string) {
+  const client = requireSupabase();
+  const { error } = await client.rpc('deactivate_business_branch', {
+    p_branch_id: branchId,
+  });
+  if (error) throw error;
+}
+
+export async function loadBusinessCampaigns(businessId: string): Promise<BusinessCampaign[]> {
+  const client = requireSupabase();
+  const { data, error } = await client
+    .from('campaigns')
+    .select('id, title, message, branch_id, starts_at, ends_at, status')
+    .eq('business_id', businessId)
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map((campaign) => ({
+    id: campaign.id,
+    title: campaign.title,
+    message: campaign.message,
+    branchId: campaign.branch_id,
+    startsAt: campaign.starts_at,
+    endsAt: campaign.ends_at,
+    status: campaign.status,
+  }));
+}
+
+export async function createBusinessCampaign(input: {
+  businessId: string;
+  branchId: string | null;
+  title: string;
+  message: string;
+  startsAt: string;
+  endsAt: string | null;
+}) {
+  const client = requireSupabase();
+  const { error } = await client.rpc('create_business_campaign', {
+    p_business_id: input.businessId,
+    p_branch_id: input.branchId,
+    p_title: input.title,
+    p_message: input.message,
+    p_starts_at: input.startsAt,
+    p_ends_at: input.endsAt,
+  });
+  if (error) throw error;
+}
+
+export async function setBusinessCampaignStatus(
+  campaignId: string,
+  status: 'active' | 'paused' | 'ended'
+) {
+  const client = requireSupabase();
+  const { error } = await client.rpc('set_business_campaign_status', {
+    p_campaign_id: campaignId,
+    p_status: status,
+  });
+  if (error) throw error;
+}
+
+export async function loadBusinessBranchActivity(
+  businessId: string
+): Promise<BusinessBranchActivity[]> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_business_branch_activity', {
+    p_business_id: businessId,
+  });
+  if (error) throw error;
+  return (data ?? []).map((row: {
+    branch_id: string;
+    branch_name: string;
+    stamps_this_month: number;
+    rewards_this_month: number;
+  }) => ({
+    branchId: row.branch_id,
+    branchName: row.branch_name,
+    stampsThisMonth: row.stamps_this_month,
+    rewardsThisMonth: row.rewards_this_month,
+  }));
+}
+
+export async function loadPublicBusinessCampaigns(
+  businessId: string
+): Promise<PublicBusinessCampaign[]> {
+  const client = requireSupabase();
+  const { data, error } = await client.rpc('get_public_business_campaigns', {
+    p_business_id: businessId,
+  });
+  if (error) throw error;
+  return (data ?? []).map((row: {
+    id: string;
+    title: string;
+    message: string;
+    branch_name: string | null;
+    ends_at: string | null;
+  }) => ({
+    id: row.id,
+    title: row.title,
+    message: row.message,
+    branchName: row.branch_name,
+    endsAt: row.ends_at,
+  }));
+}
+
+export async function startPaymentCheckout(input: {
+  provider: 'mercadopago' | 'paypal';
+  planId: 'starter' | 'growth' | 'pro';
+  billingCycle: 'monthly' | 'annual';
+}) {
+  const client = requireSupabase();
+  const { data, error } = await client.functions.invoke('create-payment-checkout', {
+    body: input,
+  });
+  if (error) throw error;
+  if (typeof data?.checkoutUrl !== 'string' || !data.checkoutUrl) {
+    throw new Error(data?.error ?? 'El proveedor no devolvió un enlace de pago.');
+  }
+  return data.checkoutUrl as string;
 }
 
 export async function saveBusinessWorkspace(workspace: BusinessWorkspace) {
@@ -352,6 +526,7 @@ export async function loadPublicCustomerPass(
   if (!record) return null;
   return {
     code: record.code,
+    businessId: record.business_id,
     businessName: record.business_name,
     branchName: record.branch_name,
     maxStamps: record.max_stamps,

@@ -14,17 +14,19 @@ El producto está planteado como un servicio comercial para negocios, pero el c�
 
 ## Estado del producto
 
-La aplicación ya incluye registro e inicio de sesión con Supabase, configuración del negocio y del programa, un panel con métricas mensuales por sucursal y exportación interactiva a Excel, escaneo de pases, registro de sellos y canjes mediante funciones de base de datos, y una vista pública del pase.
+La aplicación incluye registro e inicio de sesión con Supabase, configuración del negocio y del programa, selección y administración de sucursales según el plan, escaneo de pases, registro de sellos y canjes mediante funciones de base de datos, informes mensuales por sucursal descargables como Excel con gráficos y filtros, campañas visibles en el pase web y un flujo de inscripción web-first.
+
+Los límites se aplican también en la base de datos: Emprendedor permite una sucursal, Crecimiento hasta tres y Multi-sucursal no tiene un límite fijo; las campañas están habilitadas para Multi-sucursal. Si un negocio queda por encima de su límite tras cambiar de plan, conserva los datos, pero solo las sucursales activas más antiguas dentro del cupo pueden operar; las campañas solo se publican con el plan Multi-sucursal.
 
 Todavía no están implementados:
 
 - La emisión de pases reales para **Apple Wallet**. La interfaz deja preparada una opción desactivada para activarla cuando se cuente con Apple Developer.
 - La activación y prueba final de pases reales para **Google Wallet** en el proyecto y cuenta de Google del usuario; el repositorio ya incluye la Edge Function y la sincronización al sumar sellos o canjear.
-- Los cobros o la activación automática de suscripciones con Mercado Pago o PayPal.
+- Las credenciales y la configuración externa de las pasarelas. El repositorio incluye checkout y webhooks para Mercado Pago y PayPal, pero no se pueden probar cobros reales hasta configurar cuentas, secretos y webhooks.
 - La recuperación de contraseña ya está preparada en la interfaz; debe configurarse el template y la URL de redirección en Supabase Auth.
 - Los textos legales definitivos; los documentos actuales son borradores.
 
-Antes de ofrecerlo comercialmente, hay que completar esas integraciones según el alcance elegido, probar los flujos y permisos en un proyecto Supabase de producción, configurar el envío de correo para usuarios reales y revisar los documentos legales.
+Antes de ofrecerlo comercialmente, hay que completar la configuración externa indicada abajo, probar los flujos y permisos en un proyecto Supabase de producción, configurar el envío de correo para usuarios reales y revisar los documentos legales.
 
 ## Tecnologías
 
@@ -47,7 +49,7 @@ Antes de ofrecerlo comercialmente, hay que completar esas integraciones según e
 4. Copia la **publishable key** (o la clave heredada `anon`) a `VITE_SUPABASE_ANON_KEY`.
 5. Guarda `.env.local` y reinicia `npm run dev`; Vite solo carga estas variables al iniciar.
 6. Aplica `supabase/migrations/20261128000000_initial_schema.sql` desde **SQL Editor** en Supabase.
-7. Aplica después, en orden: `20261129000000_google_wallet_support.sql`, `20261129100000_production_hardening.sql`, `20261129110000_provider_readiness.sql`, `20261129120000_subscription_enforcement.sql`, `20261129130000_subscription_email_templates.sql`, `20261129140000_repair_public_pass_function.sql` y `20261129150000_public_business_enrollment.sql`.
+7. Aplica después, en orden: `20261129000000_google_wallet_support.sql`, `20261129100000_production_hardening.sql`, `20261129110000_provider_readiness.sql`, `20261129120000_subscription_enforcement.sql`, `20261129130000_subscription_email_templates.sql`, `20261129140000_repair_public_pass_function.sql`, `20261129150000_public_business_enrollment.sql`, `20261129160000_google_wallet_direct_enrollment.sql`, `20261201000000_business_features_and_payment_sessions.sql`, `20261201120000_rpc_execute_privileges.sql`, `20261201130000_client_table_privileges.sql` y `20261201140000_owner_subscription_status.sql`.
 8. En **Authentication → URL Configuration**, configura el **Site URL** local (`http://localhost:5173`) y agrega las URLs de desarrollo y producción a **Redirect URLs**.
 9. Agrega `${ORIGIN}/recuperar` como URL permitida y configura el template de recuperación de contraseña.
 10. Ejecuta `npm run dev`.
@@ -78,18 +80,13 @@ La función usa una cuenta de servicio para crear o actualizar el objeto de Goog
 
 El pase transmite el color de fondo, el nombre del negocio/sucursal, los sellos, el progreso, la recompensa y el distintivo configurado. Google Wallet renderiza la tarjeta con su propia plantilla; los acabados, texturas, marcos, patrones y formas/iconos del diseñador web no se reproducen allí.
 
-## QR directo a Google Wallet
+## QR de inscripción web
 
-El QR del dashboard apunta a `google-wallet-save-link`, no al sitio web. Al escanearlo, la Edge Function crea un pase anónimo único para el negocio, firma el enlace de Google Wallet y redirige directamente a la pantalla de guardado.
+El QR del dashboard abre `/negocio/{businessId}` en PassCore. El cliente verifica su correo o teléfono y después crea o recupera un pase vinculado a su cuenta. El pase se puede abrir desde el navegador en iPhone y Android; no requiere una membresía de Apple Developer ni Apple Wallet.
 
-Cada escaneo crea un pase distinto. Los pases no quedan asociados a correo o teléfono y no se pueden recuperar si se pierde el acceso a Google Wallet. La creación está limitada a 30 pases por hora desde una misma dirección de red y solo está disponible para negocios con suscripción activa.
+Si Google Wallet está configurado y habilitado, el pase web ofrece esa opción. En iPhone, el pase permanece disponible en el navegador y se puede añadir a la pantalla de inicio. La detección del dispositivo solo adapta las instrucciones; el pase web funciona en ambos tipos de teléfono.
 
-Para activar el flujo:
-
-1. Aplica las migraciones, incluida `20261129160000_google_wallet_direct_enrollment.sql`.
-2. Configura los secretos de Google Wallet indicados arriba.
-3. Despliega la función con `supabase functions deploy google-wallet-save-link --no-verify-jwt`.
-4. Descarga un QR nuevo desde el dashboard; los QR descargados antes de este cambio conservan el enlace anterior.
+Configura `VITE_APP_URL` con el dominio público de PassCore para que los QR descargados fuera del entorno local apunten al sitio correcto. Los QR nuevos llevan al flujo web; los QR impresos anteriormente que apuntan directamente a la Edge Function de Google Wallet deben reemplazarse.
 
 ## Prueba local del enlace de Google Wallet
 
@@ -111,6 +108,8 @@ La cuenta de servicio debe tener acceso al proyecto de Wallet y el correo debe a
 
 Las URLs incluidas son marcadores PNG públicos; reemplázalas por imágenes HTTPS públicas propias. Google Wallet no puede descargar imágenes desde `localhost` ni `data:image/...`; el script también rechaza hosts locales y direcciones IP privadas. `WALLET_OBJECT_SUFFIX` funciona como prefijo: se agrega un UUID nuevo en cada ejecución para no reutilizar el ID del objeto. La clase mantiene un ID estable a partir de `WALLET_CLASS_SUFFIX`.
 
+`WALLET_PRIVATE_KEY` es una credencial privada usada únicamente por el generador local `npm run wallet:demo`; mantenla en `.env.local`, que está excluido de Git, y nunca le agregues el prefijo `VITE_`. Para la Edge Function desplegada, configura `GOOGLE_WALLET_SERVICE_ACCOUNT_JSON`, `GOOGLE_WALLET_ISSUER_ID` y `GOOGLE_WALLET_APP_URL` como secretos de Supabase; no copies la clave privada al frontend ni a archivos versionados. Si la clave se compartió fuera de tu equipo, revócala y genera una nueva en Google Cloud.
+
 Ejecuta:
 
 ```powershell
@@ -131,20 +130,53 @@ Las integraciones externas se mantienen desactivadas mediante banderas:
 - `VITE_GOOGLE_WALLET_ENABLED=false`
 - `VITE_APPLE_WALLET_ENABLED=false`
 
-No pongas claves privadas ni secretos de pasarela en variables `VITE_*`. Las credenciales privadas deben vivir como secretos en Supabase o en el proveedor correspondiente.
+No pongas claves privadas ni secretos de pasarela en variables `VITE_*`. Las credenciales privadas deben vivir como secretos en Supabase.
+
+### Mercado Pago y PayPal
+
+El checkout crea suscripciones recurrentes en el proveedor. El navegador solo recibe la URL de aprobación; el plan se activa mediante notificaciones verificadas por `payment-webhook`.
+
+1. En Mercado Pago, crea o usa una aplicación de vendedor y guarda su **Access Token** y el **secret de firma de Webhooks**.
+2. En PayPal Developer, crea una aplicación REST. En PowerShell configura las credenciales de sandbox y genera los seis planes recurrentes:
+
+   ```powershell
+   $env:PAYPAL_CLIENT_ID = "TU_CLIENT_ID"
+   $env:PAYPAL_CLIENT_SECRET = "TU_CLIENT_SECRET"
+   $env:PAYPAL_ENV = "sandbox"
+   npm run payments:setup-paypal
+   ```
+
+   El comando crea un producto y los planes Starter/Growth/Pro mensuales/anuales; imprime el JSON que se guarda como `PAYPAL_PLAN_IDS_JSON`. No lo ejecutes repetidamente, pues crearía planes duplicados. Para producción, repite el proceso con credenciales live y `PAYPAL_ENV=live`.
+3. Configura los secretos de Supabase:
+
+   ```powershell
+   supabase secrets set PASSCORE_APP_URL=https://tu-dominio.com MP_ACCESS_TOKEN=TU_ACCESS_TOKEN MP_WEBHOOK_SECRET=TU_WEBHOOK_SECRET PAYPAL_CLIENT_ID=TU_CLIENT_ID PAYPAL_CLIENT_SECRET=TU_CLIENT_SECRET PAYPAL_WEBHOOK_ID=TU_WEBHOOK_ID PAYPAL_PLAN_IDS_JSON='{"starter_monthly":"...","starter_annual":"...","growth_monthly":"...","growth_annual":"...","pro_monthly":"...","pro_annual":"..."}' PAYPAL_ENV=sandbox
+   ```
+
+   `PAYPAL_WEBHOOK_ID` se obtiene después de crear el webhook en PayPal. Para probar checkout desde Vite local, opcionalmente agrega `PAYMENT_ALLOW_LOCALHOST=true` como secreto.
+4. Despliega las funciones:
+
+   ```powershell
+   supabase functions deploy create-payment-checkout
+   supabase functions deploy payment-webhook --no-verify-jwt
+   ```
+
+5. Registra en ambos proveedores la URL `https://TU-PROYECTO.supabase.co/functions/v1/payment-webhook`, agregando `?provider=mercadopago` para Mercado Pago y `?provider=paypal` para PayPal. En Mercado Pago habilita notificaciones de pagos y suscripciones; en PayPal habilita eventos de suscripción y `PAYMENT.SALE.COMPLETED`. El endpoint verifica las firmas antes de cambiar el estado.
+6. Cuando secretos, planes y webhooks estén configurados, cambia `VITE_PAYMENT_ENABLED=true` en el entorno de build del frontend y vuelve a desplegar. La clave `service_role`, tokens y client secrets nunca deben entrar en variables `VITE_*`.
 
 Para producción, configura primero:
 
-1. Las tres migraciones de Supabase en orden cronológico.
+1. Todas las migraciones de Supabase en orden cronológico.
 2. **Authentication → URL Configuration** con el dominio real y `/recuperar`.
-3. SMTP propio para correos de confirmación y recuperación.
-4. Variables públicas del proyecto para el build de frontend.
-5. Headers de seguridad y rewrites desde `vercel.json` o `public/_headers`.
-6. Facturación, webhooks y secretos privados de Mercado Pago o PayPal.
-7. Secreto `GOOGLE_WALLET_APP_URL`, Issuer ID y cuenta de servicio de Google.
-8. Certificados, identificador de entidad, claves y certificados Apple cuando se contrate Apple Developer.
+3. En Supabase Auth, habilita la protección de contraseñas filtradas (el advisor de producción la reporta desactivada) y exige MFA para cuentas propietarias donde esté disponible.
+4. SMTP propio para correos de confirmación y recuperación.
+5. Variables públicas del proyecto para el build de frontend.
+6. Headers de seguridad y rewrites desde `vercel.json` o `public/_headers`.
+7. Cuentas, planes y webhooks de Mercado Pago/PayPal según las instrucciones anteriores.
+8. Secreto `GOOGLE_WALLET_APP_URL`, Issuer ID y cuenta de servicio de Google.
+9. Certificados, identificador de entidad, claves y certificados Apple cuando se contrate Apple Developer.
 
-La tabla `subscriptions` contiene estados de suscripción sin activar servicios por sí sola. La tabla `payment_events` guarda eventos recibidos para que una implementación futura pueda deduplicarlos y registrarlos de forma auditable.
+La tabla `subscriptions` guarda el periodo y plan confirmados. `payment_checkout_sessions` conserva la relación entre el negocio y el checkout externo. `payment_events` deduplica las notificaciones recibidas y registra su resultado. Las Edge Functions validan la identidad, las firmas y el estado consultado en cada proveedor.
 
 La tabla `wallet_passes` registra estado, identificadores externos y errores por proveedor sin almacenar claves privadas.
 
@@ -152,9 +184,11 @@ La tabla `wallet_passes` registra estado, identificadores externos y errores por
 
 El backend controla el estado de suscripción. El bloqueo comienza únicamente cuando `subscription_enforced` queda en `true` para el negocio. Mientras esté desactivado, se puede probar PassCore sin cobros reales.
 
-La pasarela futura debe usar una Edge Function o webhook autorizado para llamar `activate_business_subscription()` y `suspend_business_subscription()`. Estas funciones solo admiten el rol `service_role`.
+Los webhooks verificados llaman `activate_business_subscription()`, `suspend_business_subscription()` o `cancel_business_subscription()`. Estas funciones solo admiten el rol `service_role`; una respuesta de retorno del navegador no activa un plan.
 
-Cuando la suscripción vence o pasa a `past_due/cancelled`, el negocio queda bloqueado para:
+Una cancelación voluntaria conserva el acceso hasta `billing_period_end` y evita la siguiente renovación. Una suspensión o un impago bloquea el negocio de inmediato; al vencer el periodo, la suscripción activa pasa a `past_due` y también se bloquea.
+
+El negocio bloqueado no puede:
 
 - Abrir el escáner.
 - Crear pases.
@@ -169,11 +203,11 @@ El pase público continúa siendo accesible, pero indica que el servicio está s
 La Edge Function `subscription-notifications` prepara y envía avisos mediante Resend, sin configurar SMTP:
 
 ```powershell
-supabase secrets set RESEND_API_KEY=TU_CLAVE RESEND_FROM="PassCore <avisos@tudominio.com>"
+supabase secrets set RESEND_API_KEY=TU_CLAVE RESEND_FROM="PassCore <avisos@tudominio.com>" SUBSCRIPTION_NOTIFICATIONS_SECRET=TU_SECRETO_ALEATORIO_DE_32_CARACTERES_O_MAS
 supabase functions deploy subscription-notifications --no-verify-jwt
 ```
 
-Programa su ejecución una vez al día desde un proveedor externo o Supabase Cron. La función:
+La función rechaza las llamadas sin el encabezado `x-cron-secret` con el mismo valor configurado en `SUBSCRIPTION_NOTIFICATIONS_SECRET`. Guarda ese secreto también en el proveedor del cron; no lo pongas en el frontend ni en variables `VITE_*`. Programa su ejecución una vez al día desde un proveedor externo o Supabase Cron. La función:
 
 - Envía aviso 7 días antes del vencimiento.
 - Envía aviso cuando el negocio queda suspendido.
@@ -190,10 +224,12 @@ PassCore está pensado como producto comercial. Para un producto propietario, lo
 - `/`: inicio y muestra de tarjeta.
 - `/registro`: creación de cuenta y configuración inicial del negocio.
 - `/disenador`: personalización y guardado de la tarjeta.
-- `/planes`: selección informativa de plan.
+- `/planes`: selección de plan y checkout externo cuando pagos esté habilitado.
 - `/login`: acceso del responsable.
 - `/dashboard`: datos y configuración del negocio.
+- El dashboard también administra sucursales, campañas Pro e informes mensuales de actividad por sucursal.
 - `/scanner`: escaneo de QR o búsqueda manual; registrar sellos y canjear recompensas.
+- `/negocio/:businessId`: inscripción web del cliente.
 - `/pase/:codigo`: vista del pase del cliente, su QR y opción de compartirlo.
 - `/terminos` y `/privacidad`: documentos públicos enlazados desde el registro y las pantallas.
 
@@ -207,10 +243,11 @@ La app también incluye modo oscuro, navegación móvil y una configuración ins
 
 ## Estado de pagos
 
-Mercado Pago y PayPal todavía no están integrados. La pantalla de planes no cobra, crea una suscripción activa ni habilita servicios. La tabla de suscripciones guarda estados para una futura integración; cualquier cambio a `active` debe venir de una confirmación verificada desde el backend o webhook de la pasarela.
+El código de checkout y la verificación de webhooks de Mercado Pago y PayPal están preparados, pero los cobros permanecen apagados hasta configurar las credenciales, crear los planes de PayPal, registrar los webhooks y desplegar las Edge Functions. Cualquier activación viene de una confirmación verificada desde el backend, nunca de la URL de retorno del navegador.
 
 ## Comandos
 
 - `npm run dev`: servidor local.
 - `npm run build`: verificación TypeScript y compilación de producción.
 - `npm run lint`: ESLint.
+- `npm run payments:setup-paypal`: crea el producto y los seis planes recurrentes de PayPal con credenciales en variables de entorno.

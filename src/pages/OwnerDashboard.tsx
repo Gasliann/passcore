@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   BarChart3,
@@ -6,10 +6,13 @@ import {
   Copy,
   Download,
   Gift,
+  MapPin,
+  Plus,
   RefreshCw,
   Save,
   Stamp,
   Store,
+  Trash2,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -17,10 +20,11 @@ import { Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { CardCustomizerControls } from '../components/CardCustomizerControls';
 import { BusinessInsights } from '../components/BusinessInsights';
+import { getBusinessEnrollmentUrl } from '../lib/app-url';
 import { getUserFacingError } from '../lib/errors';
 import {
-  getGoogleWalletEnrollmentUrl,
   loadBusinessDashboardMetrics,
+  type BusinessBranch,
   type BusinessDashboardMetrics,
 } from '../lib/supabase';
 import {
@@ -38,7 +42,12 @@ export interface OwnerDashboardProps {
   ownerName: string;
   ownerEmail: string;
   businessName: string;
+  branchId: string;
   branchName: string;
+  branches: BusinessBranch[];
+  maxBranches: number;
+  planId: 'starter' | 'growth' | 'pro';
+  campaignsEnabled: boolean;
   cityState: string;
   maxStamps: number;
   bgColor: string;
@@ -72,6 +81,9 @@ export interface OwnerDashboardProps {
   onChangeEmptyStampStyle: (value: EmptyStampStyle) => void;
   onChangeEmptyBorderDashed: (value: boolean) => void;
   onChangeShowQr: (value: boolean) => void;
+  onSelectBranch: (branchId: string) => void;
+  onAddBranch: (name: string) => Promise<void>;
+  onDeactivateBranch: (branchId: string) => Promise<void>;
   onSave: () => Promise<void>;
   onSignOut: () => void;
 }
@@ -86,7 +98,11 @@ export function OwnerDashboard(props: OwnerDashboardProps) {
   const [metricsLoading, setMetricsLoading] = useState(true);
   const [metricsRefreshing, setMetricsRefreshing] = useState(false);
   const [metricsError, setMetricsError] = useState('');
-  const enrollmentUrl = getGoogleWalletEnrollmentUrl(props.businessId);
+  const [branchNameDraft, setBranchNameDraft] = useState('');
+  const [branchBusy, setBranchBusy] = useState(false);
+  const [branchError, setBranchError] = useState('');
+  const [branchFeedback, setBranchFeedback] = useState('');
+  const enrollmentUrl = getBusinessEnrollmentUrl(props.businessId);
 
   const refreshMetrics = useCallback(async () => {
     if (!props.businessId) return;
@@ -135,7 +151,7 @@ export function OwnerDashboard(props: OwnerDashboardProps) {
     setQrError('');
     try {
       await navigator.clipboard.writeText(enrollmentUrl);
-      setQrFeedback('Enlace copiado. Al abrirlo se creará un pase y se abrirá Google Wallet.');
+      setQrFeedback('Enlace copiado. Tus clientes podrán verificar su identidad y abrir su pase.');
     } catch {
       setQrError('No pudimos copiar el enlace en este dispositivo.');
     }
@@ -156,12 +172,42 @@ export function OwnerDashboard(props: OwnerDashboardProps) {
     const fileUrl = URL.createObjectURL(file);
     const downloadLink = document.createElement('a');
     downloadLink.href = fileUrl;
-    downloadLink.download = `passcore-google-wallet-${props.businessId}.svg`;
+    downloadLink.download = `passcore-pase-${props.businessId}.svg`;
     document.body.append(downloadLink);
     downloadLink.click();
     downloadLink.remove();
     window.setTimeout(() => URL.revokeObjectURL(fileUrl), 1000);
     setQrFeedback('Código QR descargado. Puedes imprimirlo o colocarlo en tu negocio.');
+  };
+
+  const handleAddBranch = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setBranchBusy(true);
+    setBranchError('');
+    setBranchFeedback('');
+    try {
+      await props.onAddBranch(branchNameDraft.trim());
+      setBranchNameDraft('');
+      setBranchFeedback('Sucursal agregada y seleccionada.');
+    } catch (reason) {
+      setBranchError(getUserFacingError(reason, 'agregar la sucursal'));
+    } finally {
+      setBranchBusy(false);
+    }
+  };
+
+  const handleDeactivateBranch = async () => {
+    setBranchBusy(true);
+    setBranchError('');
+    setBranchFeedback('');
+    try {
+      await props.onDeactivateBranch(props.branchId);
+      setBranchFeedback('Sucursal desactivada.');
+    } catch (reason) {
+      setBranchError(getUserFacingError(reason, 'desactivar la sucursal'));
+    } finally {
+      setBranchBusy(false);
+    }
   };
 
   return (
@@ -190,13 +236,72 @@ export function OwnerDashboard(props: OwnerDashboardProps) {
         <button className="text-link" type="button" onClick={props.onSignOut}>Cerrar sesión</button>
       </div>
 
+      <section className="surface" aria-labelledby="branch-management-title">
+        <div className="section-title">
+          <MapPin aria-hidden="true" />
+          <h2 id="branch-management-title">Sucursales</h2>
+        </div>
+        <div className="form-grid">
+          <label className="form-field">
+            <span>Sucursal activa para operar</span>
+            <select
+              value={props.branchId}
+              onChange={(event) => props.onSelectBranch(event.target.value)}
+            >
+              {props.branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>{branch.name}</option>
+              ))}
+            </select>
+          </label>
+          <div className="form-field">
+            <span>Plan actual</span>
+            <strong>{props.planId} · {props.branches.length} de {props.maxBranches === 2147483647 ? '∞' : props.maxBranches} sucursales</strong>
+          </div>
+        </div>
+        <div className="business-enrollment-actions">
+          <form className="customer-enrollment-form" onSubmit={(event) => void handleAddBranch(event)}>
+            <label className="form-field">
+              <span>Nueva sucursal</span>
+              <input
+                required
+                minLength={2}
+                maxLength={120}
+                value={branchNameDraft}
+                onChange={(event) => setBranchNameDraft(event.target.value)}
+                placeholder="Ej. Sucursal Norte"
+              />
+            </label>
+            <button
+              className="secondary-button"
+              type="submit"
+              disabled={branchBusy || props.branches.length >= props.maxBranches}
+            >
+              <Plus aria-hidden="true" /> Agregar sucursal
+            </button>
+          </form>
+          {props.branches.length > 1 && (
+            <button
+              className="text-link"
+              type="button"
+              onClick={() => void handleDeactivateBranch()}
+              disabled={branchBusy}
+            >
+              <Trash2 aria-hidden="true" /> Desactivar sucursal seleccionada
+            </button>
+          )}
+        </div>
+        {branchError && <p className="status-message status-error" role="alert"><AlertCircle aria-hidden="true" />{branchError}</p>}
+        {branchFeedback && <p className="status-message status-success" role="status"><CheckCircle2 aria-hidden="true" />{branchFeedback}</p>}
+      </section>
+
       <section className="surface business-enrollment-card" aria-labelledby="business-enrollment-title">
         <div>
           <span className="eyebrow">Invita a tus clientes</span>
-          <h2 id="business-enrollment-title">QR para agregar a Google Wallet</h2>
+          <h2 id="business-enrollment-title">QR para obtener el pase</h2>
           <p>
-            Al escanearlo, se crea un pase anónimo único para este negocio y se abre Google Wallet.
-            Cada escaneo crea un pase nuevo; no queda asociado al correo o teléfono y no se puede recuperar si se pierde.
+            Al escanearlo, tus clientes abrirán el programa en el navegador, verificarán su correo o teléfono y podrán
+            consultar su pase. Google Wallet aparecerá como opción cuando esté habilitado; en iPhone el pase web funciona
+            sin Apple Wallet.
           </p>
         </div>
         <div className="business-enrollment-content">
@@ -211,10 +316,10 @@ export function OwnerDashboard(props: OwnerDashboardProps) {
             />
           </div>
           <div className="business-enrollment-link">
-            <span className="eyebrow">Enlace directo de Google Wallet</span>
+            <span className="eyebrow">Enlace web de inscripción</span>
             <code>{enrollmentUrl}</code>
             <div className="business-enrollment-actions">
-              <button className="primary-button" type="button" onClick={handleDownloadEnrollmentQr}>
+              <button className="secondary-button" type="button" onClick={handleDownloadEnrollmentQr}>
                 <Download aria-hidden="true" /> Descargar QR
               </button>
               <button className="secondary-button" type="button" onClick={() => void handleCopyEnrollmentUrl()}>
@@ -240,7 +345,11 @@ export function OwnerDashboard(props: OwnerDashboardProps) {
         </div>
       </section>
 
-      <BusinessInsights businessId={props.businessId} />
+      <BusinessInsights
+        businessId={props.businessId}
+        branches={props.branches}
+        campaignsEnabled={props.campaignsEnabled}
+      />
 
       <section className="dashboard-metrics" aria-labelledby="dashboard-metrics-title">
         <div className="dashboard-metrics-header">

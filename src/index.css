@@ -1320,6 +1320,40 @@ textarea {
   gap: 1.25rem;
 }
 
+.table-responsive {
+  overflow-x: auto;
+}
+
+.table-responsive table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table-responsive th,
+.table-responsive td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.65rem 0.5rem;
+  white-space: nowrap;
+}
+
+.campaign-list {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.campaign-list article {
+  display: grid;
+  gap: 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.85rem;
+}
+
+.campaign-list p {
+  margin: 0;
+}
+
 .dashboard-editor {
   display: grid;
   align-content: start;

@@ -6,8 +6,15 @@ import { PassCoreLogo } from '../components/PassCoreLogo';
 import { LegalFooter } from '../components/LegalFooter';
 import { WalletCardPreview } from '../components/WalletCardPreview';
 import { getAppUrl } from '../lib/app-url';
+import { isAppleMobileDevice } from '../lib/device';
 import { getUserFacingError } from '../lib/errors';
-import { createGoogleWalletSaveLink, loadPublicCustomerPass, type PublicCustomerPass } from '../lib/supabase';
+import {
+  createGoogleWalletSaveLink,
+  loadPublicBusinessCampaigns,
+  loadPublicCustomerPass,
+  type PublicBusinessCampaign,
+  type PublicCustomerPass,
+} from '../lib/supabase';
 import { featureFlags } from '../lib/features';
 
 interface CustomerPassInstallProps {
@@ -19,8 +26,11 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
   const { passCode = '' } = useParams();
   const [searchParams] = useSearchParams();
   const addToGoogleWallet = searchParams.get('wallet') === 'google';
+  const appleMobile = isAppleMobileDevice();
   const autoLaunchAttempted = useRef(false);
   const [customerPass, setCustomerPass] = useState<PublicCustomerPass | null>(null);
+  const [campaigns, setCampaigns] = useState<PublicBusinessCampaign[]>([]);
+  const [campaignError, setCampaignError] = useState('');
   const [loading, setLoading] = useState(Boolean(passCode));
   const [error, setError] = useState(
     passCode ? '' : 'El enlace no incluye un código de pase.'
@@ -33,10 +43,20 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
   useEffect(() => {
     let active = true;
     if (!passCode) return;
-    void loadPublicCustomerPass(passCode).then((pass) => {
+    void loadPublicCustomerPass(passCode).then(async (pass) => {
       if (!active) return;
       if (!pass) setError('No encontramos este pase. Pide al negocio que te comparta un enlace nuevo.');
-      else setCustomerPass(pass);
+      else {
+        setCustomerPass(pass);
+        try {
+          const businessCampaigns = await loadPublicBusinessCampaigns(pass.businessId);
+          if (active) setCampaigns(businessCampaigns);
+        } catch (reason) {
+          if (active) {
+            setCampaignError(getUserFacingError(reason, 'cargar las promociones'));
+          }
+        }
+      }
     }).catch((reason: unknown) => {
       if (active) {
         setError(getUserFacingError(reason, 'abrir el pase'));
@@ -137,6 +157,28 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
         {error && <p className="status-message status-error" role="alert"><AlertCircle aria-hidden="true" />{error}</p>}
         {customerPass && (
           <>
+            {campaigns.length > 0 && (
+              <section className="surface" aria-labelledby="customer-campaigns-title">
+                <h2 id="customer-campaigns-title">Promociones vigentes</h2>
+                <div className="campaign-list">
+                  {campaigns.map((campaign) => (
+                    <article key={campaign.id}>
+                      <strong>{campaign.title}</strong>
+                      {campaign.branchName && <span className="muted-copy"> · {campaign.branchName}</span>}
+                      <p>{campaign.message}</p>
+                      {campaign.endsAt && (
+                        <small>Vigente hasta {new Date(campaign.endsAt).toLocaleDateString('es-MX')}</small>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+            {campaignError && (
+              <p className="status-message status-error" role="alert">
+                <AlertCircle aria-hidden="true" />{campaignError}
+              </p>
+            )}
             <WalletCardPreview
               businessName={customerPass.businessName}
               branchName={customerPass.branchName}
@@ -202,7 +244,11 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
               )}
               <div className="install-hint">
                 <Smartphone aria-hidden="true" />
-                <span>También puedes usar “Añadir a pantalla de inicio” desde el menú de tu navegador.</span>
+                <span>
+                  {appleMobile
+                    ? 'Este pase web funciona en tu iPhone. Desde Safari puedes usar Compartir y “Añadir a pantalla de inicio”.'
+                    : 'También puedes usar “Añadir a pantalla de inicio” desde el menú de tu navegador.'}
+                </span>
               </div>
               {notice && (
                 <p className={`status-message ${noticeError ? 'status-error' : 'status-success'}`} role={noticeError ? 'alert' : 'status'}>

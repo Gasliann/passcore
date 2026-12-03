@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "wallet:demo": "node scripts/generate-google-wallet-link.mjs"
+    "wallet:demo": "node scripts/generate-google-wallet-link.mjs",
+    "payments:setup-paypal": "node scripts/create-paypal-plans.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
@@ -32,6 +33,7 @@
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.14.0",
+    "supabase": "^3.5.0",
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",

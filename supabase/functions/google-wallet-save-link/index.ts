@@ -96,7 +96,7 @@ async function googleAccessToken(serviceAccount: {
     }),
   });
   if (!response.ok) {
-    throw new Error(`Google OAuth falló (${response.status}): ${await response.text()}`);
+    throw new Error(`Google OAuth falló (${response.status}).`);
   }
   const result = await response.json();
   if (!result.access_token) throw new Error('Google no devolvió un token de acceso.');
@@ -131,10 +131,10 @@ async function upsertWalletResource(
       body: JSON.stringify(resource),
     });
     if (update.ok) return;
-    throw new Error(`Google ${collection} PATCH falló (${update.status}): ${await update.text()}`);
+    throw new Error(`Google ${collection} PATCH falló (${update.status}).`);
   }
 
-  throw new Error(`Google ${collection} POST falló (${create.status}): ${await create.text()}`);
+  throw new Error(`Google ${collection} POST falló (${create.status}).`);
 }
 
 Deno.serve(async (request) => {

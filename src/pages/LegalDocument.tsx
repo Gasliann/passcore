@@ -48,11 +48,11 @@ const documents = {
       },
       {
         title: '2. Información que puede registrarse',
-        body: 'La cuenta del negocio incluye nombre, correo, teléfono y datos del negocio. Para operar un pase se guardan un código aleatorio, el progreso de sellos y los canjes. El nombre del cliente es opcional; no se solicita su correo ni teléfono para crear el pase.',
+        body: 'La cuenta del negocio incluye nombre, correo, teléfono y datos del negocio. En la inscripción pública se solicita y verifica el correo o teléfono de la persona cliente para limitar a un pase por identidad y negocio. El personal también puede crear pases con nombre opcional. En ambos casos se guarda el código del pase, su progreso de sellos y sus canjes.',
       },
       {
         title: '3. Para qué se utiliza',
-        body: 'La información se utiliza para autenticar a la persona responsable, guardar la configuración del programa y la tarjeta, consultar el progreso del pase y registrar sellos o canjes solicitados por el negocio.',
+        body: 'La información se utiliza para autenticar a la persona responsable, verificar la identidad de quien se inscribe públicamente, guardar la configuración del programa y la tarjeta, consultar el progreso del pase y registrar sellos o canjes solicitados por el negocio.',
       },
       {
         title: '4. Enlace público del pase',

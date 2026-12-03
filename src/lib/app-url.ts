@@ -5,3 +5,7 @@ export function getAppUrl(path: string) {
   const baseUrl = import.meta.env.DEV ? window.location.origin : productionAppUrl;
   return new URL(path, baseUrl).toString();
 }
+
+export function getBusinessEnrollmentUrl(businessId: string) {
+  return getAppUrl(`/negocio/${encodeURIComponent(businessId)}`);
+}
