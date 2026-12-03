@@ -937,6 +937,23 @@ textarea {
   margin: 0.25rem 0 0;
 }
 
+.table-responsive {
+  overflow-x: auto;
+}
+
+.table-responsive table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.table-responsive th,
+.table-responsive td {
+  border-bottom: 1px solid var(--border);
+  padding: 0.65rem 0.5rem;
+  white-space: nowrap;
+}
+
 .dashboard-refresh {
   width: auto;
 }
