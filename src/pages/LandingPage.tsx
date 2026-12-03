@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { ArrowRight, Eye, Palette, QrCode, Smartphone } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { WalletCardPreview } from '../components/WalletCardPreview';
+import {
+  ANNUAL_COVERAGE_MONTHS,
+  ANNUAL_PAID_MONTHS,
+  getAnnualTotalMxn,
+  PLAN_OPTIONS,
+} from '../lib/plan-pricing';
 import { createRandomDemoPass } from '../lib/random-card-design';
 
 export interface LandingPageProps {
@@ -109,6 +116,40 @@ export function LandingPage({ onStartDesigner, onGoToDashboard }: LandingPagePro
             sucursal, recompensa, progreso y QR cambian al volver a abrir la página.
           </p>
         </div>
+      </section>
+
+      <section className="mt-16" aria-labelledby="landing-plans-heading">
+        <div className="mb-6 max-w-2xl">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#C2410C]">Planes</span>
+          <h2 id="landing-plans-heading" className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">
+            Precios claros para tu negocio
+          </h2>
+          <p className="mt-2 text-sm text-[#565B66]">
+            Precios mensuales con IVA incluido. En el plan anual pagas {ANNUAL_PAID_MONTHS} meses y recibes {ANNUAL_COVERAGE_MONTHS}.
+          </p>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {PLAN_OPTIONS.map((plan) => (
+            <article key={plan.id} className="rounded-[12px] border border-[#DEDDD8] bg-white p-5">
+              <h3 className="font-bold">{plan.name}</h3>
+              <p className="mt-1 text-xs text-[#565B66]">{plan.maxBranchesLabel}</p>
+              <p className="mt-4 text-2xl font-extrabold">
+                ${plan.monthlyPriceMxn.toLocaleString('es-MX')}
+                <span className="ml-1 text-sm font-medium text-[#565B66]">MXN / mes</span>
+              </p>
+              <p className="mt-1 text-xs text-[#565B66]">
+                ${getAnnualTotalMxn(plan.monthlyPriceMxn).toLocaleString('es-MX')} MXN por {ANNUAL_COVERAGE_MONTHS} meses al pagar el año
+              </p>
+            </article>
+          ))}
+        </div>
+        <Link
+          to="/planes"
+          className="mt-6 inline-flex min-h-11 items-center gap-2 rounded-[10px] border border-[#6B7280] bg-white px-4 py-2 text-sm font-semibold text-[#16181D] transition hover:bg-[#F7F7F5]"
+        >
+          Ver planes y elegir
+          <ArrowRight className="h-4 w-4" aria-hidden="true" />
+        </Link>
       </section>
     </div>
   );

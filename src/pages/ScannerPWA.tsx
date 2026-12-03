@@ -12,6 +12,7 @@ import {
   QrCode,
   Sun,
   UserRoundPlus,
+  WifiOff,
 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { PassCoreLogo } from '../components/PassCoreLogo';
@@ -68,10 +69,29 @@ export function ScannerPWA({
   const [scanning, setScanning] = useState(false);
   const [creatingPass, setCreatingPass] = useState(false);
   const [customerName, setCustomerName] = useState('');
+  const [isOnline, setIsOnline] = useState(navigator.onLine);
   const videoRef = useRef<HTMLVideoElement>(null);
   const controlsRef = useRef<{ stop: () => void } | null>(null);
 
   useEffect(() => () => controlsRef.current?.stop(), []);
+
+  useEffect(() => {
+    const updateConnection = () => {
+      const online = navigator.onLine;
+      setIsOnline(online);
+      if (!online) {
+        controlsRef.current?.stop();
+        controlsRef.current = null;
+        setScanning(false);
+      }
+    };
+    window.addEventListener('online', updateConnection);
+    window.addEventListener('offline', updateConnection);
+    return () => {
+      window.removeEventListener('online', updateConnection);
+      window.removeEventListener('offline', updateConnection);
+    };
+  }, []);
 
   const stopCamera = () => {
     controlsRef.current?.stop();
@@ -244,6 +264,12 @@ export function ScannerPWA({
         </div>
 
         <div className="surface scanner-card">
+          {!isOnline && (
+            <p className="status-message status-warning" role="status" aria-live="polite">
+              <WifiOff aria-hidden="true" />
+              Sin conexión. Los pases, sellos y canjes requieren internet; vuelve a conectarte para continuar.
+            </p>
+          )}
           {!customerPass ? (
             <>
               {scanning && (
@@ -255,7 +281,12 @@ export function ScannerPWA({
                 </div>
               )}
               {!scanning && (
-                <button type="button" className="primary-button" onClick={() => void startCamera()}>
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => void startCamera()}
+                  disabled={!isOnline}
+                >
                   <Camera aria-hidden="true" /> Abrir cámara
                 </button>
               )}
@@ -279,7 +310,7 @@ export function ScannerPWA({
                       placeholder="Solo si el cliente quiere compartirlo"
                     />
                   </label>
-                  <button className="secondary-button" type="submit" disabled={busy}>
+                  <button className="secondary-button" type="submit" disabled={busy || !isOnline}>
                     {busy ? 'Creando pase…' : 'Crear y abrir pase'}
                   </button>
                 </form>
@@ -296,7 +327,7 @@ export function ScannerPWA({
                     placeholder="Ej. PC-A1B2C3D4"
                   />
                 </label>
-                <button className="secondary-button" type="submit" disabled={busy}>
+                <button className="secondary-button" type="submit" disabled={busy || !isOnline}>
                   {busy ? <LoaderCircle className="spin" aria-hidden="true" /> : <QrCode aria-hidden="true" />}
                   Buscar pase
                 </button>
@@ -330,11 +361,11 @@ export function ScannerPWA({
                 Mostrar pase al cliente
               </Link>
               {customerPass.stamps >= maxStamps ? (
-                <button className="primary-button" type="button" onClick={() => void handleRedeem()} disabled={busy}>
+                <button className="primary-button" type="button" onClick={() => void handleRedeem()} disabled={busy || !isOnline}>
                   <Gift aria-hidden="true" /> {busy ? 'Registrando canje…' : 'Canjear recompensa'}
                 </button>
               ) : (
-                <button className="primary-button" type="button" onClick={() => void handleAddStamp()} disabled={busy}>
+                <button className="primary-button" type="button" onClick={() => void handleAddStamp()} disabled={busy || !isOnline}>
                   {busy ? <LoaderCircle className="spin" aria-hidden="true" /> : <Plus aria-hidden="true" />}
                   {busy ? 'Registrando sello…' : 'Sumar 1 sello'}
                 </button>

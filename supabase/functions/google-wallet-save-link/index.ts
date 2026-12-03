@@ -46,6 +46,12 @@ function walletHexColor(value: unknown, fallback: string) {
     : fallback;
 }
 
+let cachedAccessToken: {
+  cacheKey: string;
+  token: string;
+  expiresAt: number;
+} | null = null;
+
 async function signJwt(payload: Record<string, unknown>, privateKey: string, keyId?: string) {
   const normalizedKey = privateKey.replace(/\\n/g, '\n');
   const pem = normalizedKey
@@ -78,6 +84,14 @@ async function googleAccessToken(serviceAccount: {
   private_key: string;
   private_key_id?: string;
 }) {
+  const cacheKey = `${serviceAccount.client_email}:${serviceAccount.private_key_id ?? await sha256Hex(serviceAccount.private_key)}`;
+  if (
+    cachedAccessToken?.cacheKey === cacheKey &&
+    cachedAccessToken.expiresAt > Date.now() + 60_000
+  ) {
+    return cachedAccessToken.token;
+  }
+
   const now = Math.floor(Date.now() / 1000);
   const assertion = await signJwt({
     iss: serviceAccount.client_email,
@@ -99,7 +113,17 @@ async function googleAccessToken(serviceAccount: {
     throw new Error(`Google OAuth falló (${response.status}).`);
   }
   const result = await response.json();
-  if (!result.access_token) throw new Error('Google no devolvió un token de acceso.');
+  if (typeof result.access_token !== 'string' || !result.access_token) {
+    throw new Error('Google no devolvió un token de acceso.');
+  }
+  const expiresIn = Number(result.expires_in);
+  if (Number.isFinite(expiresIn) && expiresIn > 60) {
+    cachedAccessToken = {
+      cacheKey,
+      token: result.access_token,
+      expiresAt: Date.now() + (expiresIn - 60) * 1000,
+    };
+  }
   return result.access_token as string;
 }
 

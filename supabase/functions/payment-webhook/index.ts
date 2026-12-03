@@ -157,22 +157,9 @@ async function activateSession(
     billing_cycle: string;
     provider_reference: string;
   },
+  transactionReference: string,
 ) {
   const now = new Date();
-  const previousResponse = await serviceRequest(
-    supabaseUrl,
-    serviceRoleKey,
-    `/rest/v1/subscriptions?business_id=eq.${session.business_id}&provider=eq.${session.provider}&provider_reference=eq.${encodeURIComponent(session.provider_reference)}&select=billing_period_end&order=billing_period_end.desc&limit=1`,
-  );
-  if (!previousResponse.ok) throw new Error('No se pudo consultar el periodo actual.');
-  const previous = await previousResponse.json();
-  const previousEnd = previous[0]?.billing_period_end
-    ? new Date(previous[0].billing_period_end)
-    : null;
-  const start = previousEnd && previousEnd > now ? previousEnd : now;
-  const end = new Date(start);
-  end.setUTCMonth(end.getUTCMonth() + (session.billing_cycle === 'annual' ? 12 : 1));
-
   const activationResponse = await serviceRequest(
     supabaseUrl,
     serviceRoleKey,
@@ -185,8 +172,7 @@ async function activateSession(
         p_plan_id: session.plan_id,
         p_billing_cycle: session.billing_cycle,
         p_provider_reference: session.provider_reference,
-        p_period_start: start.toISOString(),
-        p_period_end: end.toISOString(),
+        p_transaction_reference: transactionReference,
       }),
     },
   );
@@ -197,7 +183,7 @@ async function activateSession(
   const updateResponse = await serviceRequest(
     supabaseUrl,
     serviceRoleKey,
-    `/rest/v1/payment_checkout_sessions?id=eq.${session.id}`,
+    `/rest/v1/payment_checkout_sessions?id=eq.${session.id}&status=neq.cancelled`,
     {
       method: 'PATCH',
       body: JSON.stringify({ status: 'active', updated_at: now.toISOString() }),
@@ -252,12 +238,23 @@ async function verifyMercadoPago(
   );
   const timestamp = parts.ts;
   const received = parts.v1;
+  const timestampValue = Number(timestamp);
+  const timestampMs = timestampValue > 1_000_000_000_000
+    ? timestampValue
+    : timestampValue * 1000;
   const dataId = String(
     (body.data as Record<string, unknown> | undefined)?.id ??
       new URL(request.url).searchParams.get('data.id') ??
       '',
   ).toLowerCase();
-  if (!timestamp || !received || !requestId || !dataId) return false;
+  if (
+    !timestamp ||
+    !Number.isFinite(timestampValue) ||
+    Math.abs(Date.now() - timestampMs) > 5 * 60 * 1000 ||
+    !received ||
+    !requestId ||
+    !dataId
+  ) return false;
   const manifest = `id:${dataId};request-id:${requestId};ts:${timestamp};`;
   const expected = await hmacSha256(secret, manifest);
   return constantTimeEqual(expected, received.toLowerCase());
@@ -366,6 +363,7 @@ Deno.serve(async (request) => {
       let shouldActivate = false;
       let shouldSuspend = false;
       let shouldCancel = false;
+      let paymentTransactionReference: string | null = null;
 
       if (provider === 'mercadopago') {
         const accessToken = Deno.env.get('MP_ACCESS_TOKEN')?.trim();
@@ -397,7 +395,9 @@ Deno.serve(async (request) => {
             shouldActivate =
               Boolean(session) &&
               String(session.provider_reference) === String(subscription.id) &&
-              subscription.status === 'authorized';
+              subscription.status === 'authorized' &&
+              Boolean(payment.id);
+            if (shouldActivate) paymentTransactionReference = String(payment.id);
           }
         } else if (eventType.includes('preapproval')) {
           const subscriptionResponse = await fetch(
@@ -446,6 +446,9 @@ Deno.serve(async (request) => {
           eventType === 'payment.sale.completed' &&
           matchesProviderSubscription &&
           subscription?.status === 'ACTIVE';
+        if (shouldActivate) {
+          paymentTransactionReference = String(resource?.id ?? event.id ?? '');
+        }
         shouldSuspend =
           ['billing.subscription.suspended', 'billing.subscription.expired']
             .includes(eventType) &&
@@ -483,7 +486,15 @@ Deno.serve(async (request) => {
         );
         if (!cancelResponse.ok) throw new Error('No se pudo actualizar el estado de pago.');
       } else if (session?.provider_reference && shouldActivate) {
-        await activateSession(supabaseUrl, serviceRoleKey, session);
+        if (!paymentTransactionReference) {
+          throw new Error('El proveedor no devolvió el identificador de la transacción.');
+        }
+        await activateSession(
+          supabaseUrl,
+          serviceRoleKey,
+          session,
+          paymentTransactionReference,
+        );
       }
 
       await markPaymentEvent(supabaseUrl, serviceRoleKey, provider, eventId, true);

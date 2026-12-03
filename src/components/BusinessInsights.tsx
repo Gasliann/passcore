@@ -182,7 +182,7 @@ export function BusinessInsights({
         </div>
         {!campaignsEnabled ? (
           <p className="status-message status-warning" role="status">
-            Las campañas están incluidas en el plan Multi-sucursal.
+            Las promociones están disponibles en todos los planes.
           </p>
         ) : (
           <>

@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "test": "node --test",
     "preview": "vite preview",
     "wallet:demo": "node scripts/generate-google-wallet-link.mjs",
     "payments:setup-paypal": "node scripts/create-paypal-plans.mjs"

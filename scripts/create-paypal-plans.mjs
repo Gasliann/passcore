@@ -1,7 +1,7 @@
 const planCatalog = [
-  { id: 'starter', name: 'Emprendedor', monthly: 299, annual: 239 },
-  { id: 'growth', name: 'Crecimiento', monthly: 599, annual: 479 },
-  { id: 'pro', name: 'Multi-sucursal', monthly: 1199, annual: 959 },
+  { id: 'starter', name: 'Emprendedor', monthly: 350 },
+  { id: 'growth', name: 'Crecimiento', monthly: 900 },
+  { id: 'pro', name: 'Multi-sucursal', monthly: 1100 },
 ];
 
 const clientId = process.env.PAYPAL_CLIENT_ID?.trim();
@@ -59,7 +59,6 @@ const planIds = {};
 for (const plan of planCatalog) {
   for (const cycle of ['monthly', 'annual']) {
     const annual = cycle === 'annual';
-    const monthlyPrice = annual ? plan.annual : plan.monthly;
     const planResponse = await paypalRequest('/v1/billing/plans', tokenData.access_token, {
       product_id: product.id,
       name: `${plan.name} - ${annual ? 'Anual' : 'Mensual'}`,
@@ -74,7 +73,7 @@ for (const plan of planCatalog) {
         total_cycles: 0,
         pricing_scheme: {
           fixed_price: {
-            value: String(annual ? monthlyPrice * 12 : monthlyPrice),
+            value: String(plan.monthly * (annual ? 10 : 1)),
             currency_code: 'MXN',
           },
         },

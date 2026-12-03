@@ -27,6 +27,7 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
   const [searchParams] = useSearchParams();
   const addToGoogleWallet = searchParams.get('wallet') === 'google';
   const appleMobile = isAppleMobileDevice();
+  const googleWalletAvailable = featureFlags.googleWallet && !appleMobile;
   const autoLaunchAttempted = useRef(false);
   const [customerPass, setCustomerPass] = useState<PublicCustomerPass | null>(null);
   const [campaigns, setCampaigns] = useState<PublicBusinessCampaign[]>([]);
@@ -72,7 +73,7 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
       if (navigator.share) {
         await navigator.share({
           title: 'Mi pase de fidelidad',
-          text: 'Guarda aquí tu pase para acumular sellos.',
+          text: 'Abre aquí tu pase para consultar tu progreso y mostrar tu QR.',
           url: passUrl,
         });
         setNoticeError(false);
@@ -123,12 +124,12 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
       !addToGoogleWallet ||
       !customerPass ||
       customerPass.subscriptionBlocked ||
-      !featureFlags.googleWallet ||
+      !googleWalletAvailable ||
       autoLaunchAttempted.current
     ) return;
     autoLaunchAttempted.current = true;
     void handleGoogleWallet();
-  }, [addToGoogleWallet, customerPass, handleGoogleWallet]);
+  }, [addToGoogleWallet, customerPass, googleWalletAvailable, handleGoogleWallet]);
 
   return (
     <main className="customer-pass-page">
@@ -216,15 +217,10 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
               <p className="muted-copy">
                 Muéstralo al personal para registrar tus visitas.
               </p>
-              <button type="button" className="primary-button" onClick={() => void handleShare()}>
-                <Share2 aria-hidden="true" /> Guardar o compartir pase
-              </button>
-              {(featureFlags.googleWallet || featureFlags.appleWallet) && (
-                <div className="wallet-buttons">
-                {featureFlags.googleWallet && (
+              {googleWalletAvailable ? (
                 <button
                   type="button"
-                  className="google-wallet-button"
+                  className="primary-button"
                   onClick={() => void handleGoogleWallet()}
                   disabled={openingGoogleWallet}
                 >
@@ -233,14 +229,15 @@ export function CustomerPassInstall({ theme, onToggleTheme }: CustomerPassInstal
                     : <Wallet aria-hidden="true" />}
                   {openingGoogleWallet ? 'Preparando Google Wallet…' : 'Agregar a Google Wallet'}
                 </button>
-                )}
-                {!featureFlags.appleWallet && (
-                <button type="button" className="apple-wallet-button" disabled>
-                  <Smartphone aria-hidden="true" />
-                  Apple Wallet <span>Próximamente</span>
+              ) : (
+                <button type="button" className="primary-button" onClick={() => void handleShare()}>
+                  <Share2 aria-hidden="true" /> Compartir enlace del pase
                 </button>
-                )}
-                </div>
+              )}
+              {googleWalletAvailable && (
+                <button type="button" className="secondary-button" onClick={() => void handleShare()}>
+                  <Share2 aria-hidden="true" /> Compartir pase
+                </button>
               )}
               <div className="install-hint">
                 <Smartphone aria-hidden="true" />

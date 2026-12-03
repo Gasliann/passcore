@@ -16,7 +16,7 @@ El producto está planteado como un servicio comercial para negocios, pero el c�
 
 La aplicación incluye registro e inicio de sesión con Supabase, configuración del negocio y del programa, selección y administración de sucursales según el plan, escaneo de pases, registro de sellos y canjes mediante funciones de base de datos, informes mensuales por sucursal descargables como Excel con gráficos y filtros, campañas visibles en el pase web y un flujo de inscripción web-first.
 
-Los límites se aplican también en la base de datos: Emprendedor permite una sucursal, Crecimiento hasta tres y Multi-sucursal no tiene un límite fijo; las campañas están habilitadas para Multi-sucursal. Si un negocio queda por encima de su límite tras cambiar de plan, conserva los datos, pero solo las sucursales activas más antiguas dentro del cupo pueden operar; las campañas solo se publican con el plan Multi-sucursal.
+Los límites se aplican también en la base de datos: Emprendedor permite una sucursal, Crecimiento hasta tres y Multi-sucursal no tiene un límite fijo. Las promociones están disponibles en los tres planes. Los precios mensuales son $350, $900 y $1,100 MXN, respectivamente, con IVA incluido. El plan anual da 12 meses de servicio por el precio de 10 mensualidades. Si un negocio queda por encima del límite de sucursales tras cambiar de plan, conserva los datos, pero solo las sucursales activas más antiguas dentro del cupo pueden operar.
 
 Todavía no están implementados:
 
@@ -49,7 +49,7 @@ Antes de ofrecerlo comercialmente, hay que completar la configuración externa i
 4. Copia la **publishable key** (o la clave heredada `anon`) a `VITE_SUPABASE_ANON_KEY`.
 5. Guarda `.env.local` y reinicia `npm run dev`; Vite solo carga estas variables al iniciar.
 6. Aplica `supabase/migrations/20261128000000_initial_schema.sql` desde **SQL Editor** en Supabase.
-7. Aplica después, en orden: `20261129000000_google_wallet_support.sql`, `20261129100000_production_hardening.sql`, `20261129110000_provider_readiness.sql`, `20261129120000_subscription_enforcement.sql`, `20261129130000_subscription_email_templates.sql`, `20261129140000_repair_public_pass_function.sql`, `20261129150000_public_business_enrollment.sql`, `20261129160000_google_wallet_direct_enrollment.sql`, `20261201000000_business_features_and_payment_sessions.sql`, `20261201120000_rpc_execute_privileges.sql`, `20261201130000_client_table_privileges.sql` y `20261201140000_owner_subscription_status.sql`.
+7. Aplica después, en orden: `20261129000000_google_wallet_support.sql`, `20261129100000_production_hardening.sql`, `20261129110000_provider_readiness.sql`, `20261129120000_subscription_enforcement.sql`, `20261129130000_subscription_email_templates.sql`, `20261129140000_repair_public_pass_function.sql`, `20261129150000_public_business_enrollment.sql`, `20261129160000_google_wallet_direct_enrollment.sql`, `20261201000000_business_features_and_payment_sessions.sql`, `20261201120000_rpc_execute_privileges.sql`, `20261201130000_client_table_privileges.sql`, `20261201140000_owner_subscription_status.sql` y `20261202000000_payment_idempotency_and_all_plan_campaigns.sql`.
 8. En **Authentication → URL Configuration**, configura el **Site URL** local (`http://localhost:5173`) y agrega las URLs de desarrollo y producción a **Redirect URLs**.
 9. Agrega `${ORIGIN}/recuperar` como URL permitida y configura el template de recuperación de contraseña.
 10. Ejecuta `npm run dev`.
@@ -146,7 +146,7 @@ El checkout crea suscripciones recurrentes en el proveedor. El navegador solo re
    npm run payments:setup-paypal
    ```
 
-   El comando crea un producto y los planes Starter/Growth/Pro mensuales/anuales; imprime el JSON que se guarda como `PAYPAL_PLAN_IDS_JSON`. No lo ejecutes repetidamente, pues crearía planes duplicados. Para producción, repite el proceso con credenciales live y `PAYPAL_ENV=live`.
+   El comando crea un producto y los planes Emprendedor/Crecimiento/Multi-sucursal mensuales/anuales; el plan anual cobra 10 mensualidades por 12 meses de servicio. Imprime el JSON que se guarda como `PAYPAL_PLAN_IDS_JSON`. No lo ejecutes repetidamente, pues crearía planes duplicados. Para producción, repite el proceso con credenciales live y `PAYPAL_ENV=live`.
 3. Configura los secretos de Supabase:
 
    ```powershell
@@ -172,11 +172,11 @@ Para producción, configura primero:
 4. SMTP propio para correos de confirmación y recuperación.
 5. Variables públicas del proyecto para el build de frontend.
 6. Headers de seguridad y rewrites desde `vercel.json` o `public/_headers`.
-7. Cuentas, planes y webhooks de Mercado Pago/PayPal según las instrucciones anteriores.
+7. Cuentas, planes y webhooks de Mercado Pago/PayPal según las instrucciones anteriores. Los planes se cobran por mes; el anual cubre 12 meses y cobra 10 mensualidades.
 8. Secreto `GOOGLE_WALLET_APP_URL`, Issuer ID y cuenta de servicio de Google.
 9. Certificados, identificador de entidad, claves y certificados Apple cuando se contrate Apple Developer.
 
-La tabla `subscriptions` guarda el periodo y plan confirmados. `payment_checkout_sessions` conserva la relación entre el negocio y el checkout externo. `payment_events` deduplica las notificaciones recibidas y registra su resultado. Las Edge Functions validan la identidad, las firmas y el estado consultado en cada proveedor.
+La tabla `subscriptions` guarda el periodo y plan confirmados. `payment_checkout_sessions` conserva la relación entre el negocio y el checkout externo. `payment_events` deduplica las notificaciones recibidas; `subscription_payment_events` evita aplicar dos veces una misma transacción y `subscription_cancellation_events` conserva cancelaciones aunque lleguen antes del primer pago. Las funciones SQL serializan los cambios por suscripción. Las Edge Functions validan las firmas y consultan el estado vigente con cada proveedor.
 
 La tabla `wallet_passes` registra estado, identificadores externos y errores por proveedor sin almacenar claves privadas.
 
@@ -227,7 +227,7 @@ PassCore está pensado como producto comercial. Para un producto propietario, lo
 - `/planes`: selección de plan y checkout externo cuando pagos esté habilitado.
 - `/login`: acceso del responsable.
 - `/dashboard`: datos y configuración del negocio.
-- El dashboard también administra sucursales, campañas Pro e informes mensuales de actividad por sucursal.
+- El dashboard también administra sucursales, promociones disponibles en todos los planes e informes mensuales de actividad por sucursal.
 - `/scanner`: escaneo de QR o búsqueda manual; registrar sellos y canjear recompensas.
 - `/negocio/:businessId`: inscripción web del cliente.
 - `/pase/:codigo`: vista del pase del cliente, su QR y opción de compartirlo.
@@ -239,7 +239,7 @@ La app también incluye modo oscuro, navegación móvil y una configuración ins
 
 - Configura el alojamiento para responder con `index.html` en las rutas de la aplicación, como `/dashboard`, `/scanner` y `/pase/:codigo`.
 - El service worker conserva el shell y los recursos que ya se cargaron. El inicio de sesión, la consulta del pase, los sellos y los canjes requieren conexión; no se guardan ni reintentan acciones sin conexión.
-- Las páginas legales incluidas son borradores. Completa los datos del responsable y consigue revisión legal antes de abrir el registro al público.
+- Las páginas legales incluidas son borradores sujetos a revisión legal. Completa los datos del responsable, proveedores, conservación y derechos de las personas antes de abrir el registro al público.
 
 ## Estado de pagos
 

@@ -22,7 +22,7 @@ export function PaymentGatewaySelector({
           Selecciona una pasarela externa
         </span>
         <span className="text-[11px] font-medium text-[#565B66]">
-          {planName} · ${totalCharge} MXN
+          {planName} · ${totalCharge.toLocaleString('es-MX')} MXN
         </span>
       </div>
 

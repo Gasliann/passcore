@@ -1,7 +1,7 @@
-const planPrices = {
-  starter: { monthly: 299, annual: 239 },
-  growth: { monthly: 599, annual: 479 },
-  pro: { monthly: 1199, annual: 959 },
+const planMonthlyPrices = {
+  starter: 350,
+  growth: 900,
+  pro: 1100,
 } as const;
 
 type Provider = 'mercadopago' | 'paypal';
@@ -164,8 +164,8 @@ Deno.serve(async (request) => {
     }
 
     try {
-      const monthlyPrice = planPrices[planId][billingCycle];
-      const charge = billingCycle === 'annual' ? monthlyPrice * 12 : monthlyPrice;
+      const monthlyPrice = planMonthlyPrices[planId];
+      const charge = billingCycle === 'annual' ? monthlyPrice * 10 : monthlyPrice;
       const returnUrl = new URL('/planes?checkout=returned', appUrl).toString();
       const webhookUrl = `${supabaseUrl}/functions/v1/payment-webhook`;
       let checkoutUrl: string;

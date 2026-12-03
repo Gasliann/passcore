@@ -2,52 +2,17 @@ import { useState } from 'react';
 import { AlertTriangle, Check, ChevronLeft, LoaderCircle, Sparkles } from 'lucide-react';
 import { PaymentGatewaySelector, type PaymentMethod } from '../components/PaymentGatewaySelector';
 import { featureFlags } from '../lib/features';
+import {
+  ANNUAL_COVERAGE_MONTHS,
+  ANNUAL_PAID_MONTHS,
+  getAnnualTotalMxn,
+  PLAN_OPTIONS,
+  type PlanId,
+} from '../lib/plan-pricing';
 import { useSearchParams } from 'react-router-dom';
 
-export type PlanId = 'starter' | 'growth' | 'pro';
+export type { PlanId } from '../lib/plan-pricing';
 export type BillingCycle = 'monthly' | 'annual';
-
-export interface PlanOption {
-  id: PlanId;
-  name: string;
-  tagline: string;
-  monthlyPriceMxn: number;
-  annualMonthlyPriceMxn: number;
-  maxBranchesLabel: string;
-  features: string[];
-  recommended?: boolean;
-}
-
-const PLANS: PlanOption[] = [
-  {
-    id: 'starter',
-    name: 'Emprendedor',
-    tagline: 'Para empezar con una sucursal.',
-    monthlyPriceMxn: 299,
-    annualMonthlyPriceMxn: 239,
-    maxBranchesLabel: '1 sucursal',
-    features: ['Tarjeta personalizable', 'Sellos y recompensas', 'Panel del negocio'],
-  },
-  {
-    id: 'growth',
-    name: 'Crecimiento',
-    tagline: 'Para negocios con más visitas y sucursales.',
-    monthlyPriceMxn: 599,
-    annualMonthlyPriceMxn: 479,
-    maxBranchesLabel: 'Hasta 3 sucursales',
-    features: ['Todo lo de Emprendedor', 'Sucursales sincronizadas', 'Métricas de fidelidad'],
-    recommended: true,
-  },
-  {
-    id: 'pro',
-    name: 'Multi-sucursal',
-    tagline: 'Para marcas que están creciendo.',
-    monthlyPriceMxn: 1199,
-    annualMonthlyPriceMxn: 959,
-    maxBranchesLabel: 'Sucursales ilimitadas',
-    features: ['Todo lo de Crecimiento', 'Campañas ilimitadas', 'Reportes de operación'],
-  },
-];
 
 interface BillingCheckoutProps {
   businessName: string;
@@ -79,13 +44,11 @@ export function BillingCheckout({
   const [selectedProvider, setSelectedProvider] = useState<PaymentMethod>('mercadopago');
   const [searchParams] = useSearchParams();
   const checkoutResult = searchParams.get('checkout');
-  const selected = PLANS.find((plan) => plan.id === selectedPlan) ?? PLANS[1];
-  const monthlyPrice =
-    billingCycle === 'annual'
-      ? selected.annualMonthlyPriceMxn
-      : selected.monthlyPriceMxn;
+  const selected = PLAN_OPTIONS.find((plan) => plan.id === selectedPlan) ?? PLAN_OPTIONS[1];
   const totalPrice =
-    billingCycle === 'annual' ? monthlyPrice * 12 : monthlyPrice;
+    billingCycle === 'annual'
+      ? getAnnualTotalMxn(selected.monthlyPriceMxn)
+      : selected.monthlyPriceMxn;
 
   return (
     <section className="screen">
@@ -133,17 +96,18 @@ export function BillingCheckout({
           aria-pressed={billingCycle === 'annual'}
           onClick={() => onChangeBillingCycle('annual')}
         >
-          Anual <span className="discount-tag">Ahorra 20%</span>
+          Anual <span className="discount-tag">2 meses gratis</span>
         </button>
       </div>
+      {billingCycle === 'annual' && (
+        <p className="muted-copy">
+          Paga {ANNUAL_PAID_MONTHS} meses y disfruta {ANNUAL_COVERAGE_MONTHS} meses de servicio.
+        </p>
+      )}
 
       <div className="plans-grid">
-        {PLANS.map((plan) => {
-          const price =
-            billingCycle === 'annual'
-              ? plan.annualMonthlyPriceMxn
-              : plan.monthlyPriceMxn;
-          const annualTotal = price * 12;
+        {PLAN_OPTIONS.map((plan) => {
+          const annualTotal = getAnnualTotalMxn(plan.monthlyPriceMxn);
           const active = selectedPlan === plan.id;
           return (
             <label
@@ -167,13 +131,14 @@ export function BillingCheckout({
               </span>
               <span className="plan-tagline">{plan.tagline}</span>
               <span className="plan-price">
-                ${price.toLocaleString('es-MX')} <span>MXN / mes</span>
+                ${plan.monthlyPriceMxn.toLocaleString('es-MX')} <span>MXN / mes</span>
               </span>
               {billingCycle === 'annual' && (
                 <span className="plan-annual-total">
-                  ${annualTotal.toLocaleString('es-MX')} MXN al año
+                  ${annualTotal.toLocaleString('es-MX')} MXN por {ANNUAL_COVERAGE_MONTHS} meses
                 </span>
               )}
+              <span className="muted-copy">IVA incluido</span>
               <span className="plan-branch-count">{plan.maxBranchesLabel}</span>
               <ul>
                 {plan.features.map((feature) => (
@@ -191,7 +156,9 @@ export function BillingCheckout({
           <h2>{selected.name}</h2>
           <p>
             ${totalPrice.toLocaleString('es-MX')} MXN
-            {billingCycle === 'annual' ? ' al año' : ' al mes'}
+            {billingCycle === 'annual'
+              ? ` al año (${ANNUAL_PAID_MONTHS} mensualidades)`
+              : ' al mes'}
           </p>
         </div>
         {isRegistered && featureFlags.payments ? (
