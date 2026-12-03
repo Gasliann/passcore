@@ -4,6 +4,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { LegalFooter } from '../components/LegalFooter';
 import { PassCoreLogo } from '../components/PassCoreLogo';
 import { getUserFacingError } from '../lib/errors';
+import { isAppleMobileDevice } from '../lib/device';
 import {
   createCustomerPassForBusiness,
   loadPublicBusinessEnrollment,
@@ -54,6 +55,7 @@ export function CustomerEnrollment({ theme, onToggleTheme }: CustomerEnrollmentP
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const addToGoogleWallet = searchParams.get('wallet') === 'google';
+  const appleMobile = isAppleMobileDevice();
   const [business, setBusiness] = useState<PublicBusinessEnrollmentData | null>(null);
   const [loading, setLoading] = useState(true);
   const [sessionAvailable, setSessionAvailable] = useState(false);
@@ -183,6 +185,12 @@ export function CustomerEnrollment({ theme, onToggleTheme }: CustomerEnrollmentP
                 : 'Verifica tu correo o teléfono para obtener tu pase.'}
             </p>
           </div>
+
+          {appleMobile && (
+            <p className="customer-enrollment-note">
+              Estás en un dispositivo Apple. Tu pase se abrirá en el navegador y no necesitas Apple Wallet.
+            </p>
+          )}
 
           {loading && (
             <p className="status-message status-warning" role="status">

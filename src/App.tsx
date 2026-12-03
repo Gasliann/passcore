@@ -5,6 +5,7 @@ import type { User } from '@supabase/supabase-js';
 import { PassCoreShell } from './components/PassCoreShell';
 import { BusinessOnboarding, type OnboardingPayload } from './pages/BusinessOnboarding';
 import { BillingCheckout, type BillingCycle, type PlanId } from './pages/BillingCheckout';
+import type { PaymentMethod } from './components/PaymentGatewaySelector';
 import { CardDesigner } from './pages/CardDesigner';
 import { CustomerEnrollment } from './pages/CustomerEnrollment';
 import { CustomerPassInstall } from './pages/CustomerPassInstall';
@@ -16,9 +17,12 @@ import { PasswordRecovery } from './pages/PasswordRecovery';
 import { getAppUrl } from './lib/app-url';
 import { getUserFacingError } from './lib/errors';
 import {
+  createBusinessBranch,
+  deactivateBusinessBranch,
   loadBusinessWorkspace,
   requireSupabase,
   saveBusinessWorkspace,
+  startPaymentCheckout,
   supabase,
   type BusinessWorkspace,
 } from './lib/supabase';
@@ -69,6 +73,8 @@ function AppContent() {
   const [savingDesign, setSavingDesign] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState<PlanId>('growth');
   const [billingCycle, setBillingCycle] = useState<BillingCycle>('monthly');
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
 
   const [businessName, setBusinessName] = useState('');
   const [branchName, setBranchName] = useState('');
@@ -272,6 +278,22 @@ function AppContent() {
     if (error) throw new Error(getUserFacingError(error, 'actualizar la contraseña'));
   };
 
+  const handleStartCheckout = async (provider: PaymentMethod) => {
+    setCheckoutBusy(true);
+    setCheckoutError('');
+    try {
+      const checkoutUrl = await startPaymentCheckout({
+        provider,
+        planId: selectedPlan,
+        billingCycle,
+      });
+      window.location.assign(checkoutUrl);
+    } catch (reason) {
+      setCheckoutError(getUserFacingError(reason, 'iniciar el pago'));
+      setCheckoutBusy(false);
+    }
+  };
+
   const handleSignOut = async () => {
     try {
       const client = requireSupabase();
@@ -323,7 +345,14 @@ function AppContent() {
           showQr,
         },
       });
-      setWorkspace(currentWorkspace);
+      setWorkspace({
+        ...currentWorkspace,
+        branches: currentWorkspace.branches.map((branch) => (
+          branch.id === currentWorkspace.branchId
+            ? { ...branch, name: branchName }
+            : branch
+        )),
+      });
     } catch (reason) {
       throw new Error(getUserFacingError(reason, 'guardar los cambios'), {
         cause: reason,
@@ -331,6 +360,43 @@ function AppContent() {
     } finally {
       setSavingDesign(false);
     }
+  };
+
+  const reloadWorkspace = async (preferredBranchId?: string) => {
+    if (!user || isCustomerAccount(user)) return;
+    if (preferredBranchId) {
+      window.localStorage.setItem(`passcore:branch:${workspace?.businessId ?? ''}`, preferredBranchId);
+    }
+    const loadedWorkspace = await loadBusinessWorkspace(user.id);
+    if (!loadedWorkspace) {
+      throw new Error('No encontramos el espacio de trabajo del negocio.');
+    }
+    applyWorkspace(loadedWorkspace);
+    setWorkspace(loadedWorkspace);
+  };
+
+  const handleSelectBranch = (branchId: string) => {
+    if (!workspace) return;
+    const branch = workspace.branches.find((item) => item.id === branchId);
+    if (!branch) return;
+    window.localStorage.setItem(`passcore:branch:${workspace.businessId}`, branch.id);
+    setWorkspace({ ...workspace, branchId: branch.id, branchName: branch.name });
+    setBranchName(branch.name);
+  };
+
+  const handleAddBranch = async (name: string) => {
+    if (!workspace) throw new Error('No encontramos el negocio activo.');
+    const branch = await createBusinessBranch(workspace.businessId, name);
+    await reloadWorkspace(branch.id);
+  };
+
+  const handleDeactivateBranch = async (branchId: string) => {
+    if (!workspace) throw new Error('No encontramos el negocio activo.');
+    await deactivateBusinessBranch(branchId);
+    const nextBranchId = workspace.branchId === branchId
+      ? workspace.branches.find((branch) => branch.id !== branchId)?.id
+      : workspace.branchId;
+    await reloadWorkspace(nextBranchId);
   };
 
   const protectedPage = (content: React.ReactNode) => {
@@ -494,6 +560,9 @@ function AppContent() {
               onChangeBillingCycle={setBillingCycle}
               onGoToOnboarding={() => navigate('/registro')}
               onGoToDashboard={() => navigate('/dashboard')}
+              onStartCheckout={(provider) => void handleStartCheckout(provider)}
+              checkoutBusy={checkoutBusy}
+              checkoutError={checkoutError}
             />
           }
         />
@@ -521,6 +590,14 @@ function AppContent() {
               ownerName={user?.user_metadata.full_name ?? ''}
               ownerEmail={user?.email ?? ''}
               cityState={cityState}
+              branches={workspace?.branches ?? []}
+              branchId={workspace?.branchId ?? ''}
+              maxBranches={workspace?.maxBranches ?? 1}
+              planId={workspace?.planId ?? 'starter'}
+              campaignsEnabled={workspace?.campaignsEnabled ?? false}
+              onSelectBranch={handleSelectBranch}
+              onAddBranch={handleAddBranch}
+              onDeactivateBranch={handleDeactivateBranch}
               onSave={handleSaveDesign}
               onSignOut={() => void handleSignOut()}
             />

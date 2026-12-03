@@ -174,7 +174,9 @@ export function ScannerPWA({
       try {
         await syncGoogleWalletPass(customerPass.code);
       } catch (reason: unknown) {
-        console.warn('No pudimos sincronizar Google Wallet:', reason);
+        if (import.meta.env.DEV) {
+          console.warn('No pudimos sincronizar Google Wallet:', reason);
+        }
         walletSyncNotice = ' Google Wallet no pudo actualizarse automáticamente.';
       }
       setNotice((stamps >= maxStamps
@@ -203,7 +205,9 @@ export function ScannerPWA({
       try {
         await syncGoogleWalletPass(customerPass.code);
       } catch (reason: unknown) {
-        console.warn('No pudimos sincronizar Google Wallet:', reason);
+        if (import.meta.env.DEV) {
+          console.warn('No pudimos sincronizar Google Wallet:', reason);
+        }
         walletSyncNotice = ' Google Wallet no pudo actualizarse automáticamente.';
       }
       setNotice(`Recompensa canjeada: ${rewardTitle}. La tarjeta empieza un nuevo ciclo.${walletSyncNotice}`);
