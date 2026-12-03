@@ -37,7 +37,7 @@ export function PaymentGatewaySelector({
           }`}
         >
           <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#16181D]">
-            <Wallet className="h-4 w-4 text-[#0284C7]" />
+            <Wallet className="h-4 w-4 text-[#565B66]" />
             <span>Mercado Pago</span>
           </span>
           <span className="mt-1.5 text-[11px] text-[#565B66]">
@@ -56,7 +56,7 @@ export function PaymentGatewaySelector({
           }`}
         >
           <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#16181D]">
-            <ShieldCheck className="h-4 w-4 text-[#2563EB]" />
+            <ShieldCheck className="h-4 w-4 text-[#565B66]" />
             <span>PayPal</span>
           </span>
           <span className="mt-1.5 text-[11px] text-[#565B66]">

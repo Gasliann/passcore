@@ -88,7 +88,11 @@ export function BillingCheckout({
       <div className="screen-heading">
         <span className="eyebrow">Planes</span>
         <h1>Un plan que se adapta a {businessName || 'tu negocio'}</h1>
-        <p>Compara opciones. No te cobraremos ni activaremos un plan desde esta pantalla.</p>
+        <p>
+          {featureFlags.payments
+            ? 'Elige tu plan y continúa con Mercado Pago o PayPal.'
+            : 'Consulta los planes y precios. El pago todavía no está disponible.'}
+        </p>
       </div>
 
       <div className="billing-cycle" role="group" aria-label="Periodo de pago">

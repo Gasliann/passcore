@@ -209,7 +209,7 @@ export function OwnerDashboard(props: OwnerDashboardProps) {
             <span className="eyebrow">Enlace directo de Google Wallet</span>
             <code>{enrollmentUrl}</code>
             <div className="business-enrollment-actions">
-              <button className="primary-button" type="button" onClick={handleDownloadEnrollmentQr}>
+              <button className="secondary-button" type="button" onClick={handleDownloadEnrollmentQr}>
                 <Download aria-hidden="true" /> Descargar QR
               </button>
               <button className="secondary-button" type="button" onClick={() => void handleCopyEnrollmentUrl()}>
