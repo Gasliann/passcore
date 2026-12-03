@@ -276,6 +276,15 @@ export function CustomerEnrollment({ theme, onToggleTheme }: CustomerEnrollmentP
                   <p className="customer-enrollment-note">
                     Verificaremos tu correo o teléfono y limitaremos a un pase por identidad y negocio.
                   </p>
+                  <p className="customer-enrollment-note">
+                    Consulta c?mo usamos estos datos en el{' '}
+                    <a
+                      className="font-semibold text-[#C2410C] underline"
+                      href="/privacidad"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Aviso de privacidad
                   <button className="primary-button" type="submit" disabled={busy}>
                     {busy
                       ? <LoaderCircle className="spin" aria-hidden="true" />
