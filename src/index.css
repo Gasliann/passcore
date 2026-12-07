@@ -6,7 +6,7 @@
   background: #f7f7f5;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  color-scheme: light;
+  color-scheme: light dark;
   --page: #f7f7f5;
   --surface: #ffffff;
   --text: #16181d;
@@ -18,6 +18,18 @@
   --accent-soft: #ffede5;
   --accent-soft-text: #9a3412;
   --focus: #16181d;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='dark']) {
+  color-scheme: dark;
+}
+
+:root:has(> head > meta[name='color-scheme'][content='light']) {
+  color-scheme: light;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
 }
 
 :root[data-theme='dark'] {
@@ -1381,12 +1393,106 @@ textarea {
   z-index: 10;
 }
 
+.pass-preview-mobile {
+  position: sticky;
+  z-index: 19;
+  top: calc(var(--app-header-height) + 0.5rem);
+  align-self: start;
+  min-height: 14rem;
+  box-shadow: 0 8px 20px rgb(22 24 29 / 0.08);
+}
+
+.pass-preview-mobile-card {
+  display: flex;
+  width: 8rem;
+  min-width: 0;
+  flex: 0 0 8rem;
+  align-items: center;
+  justify-content: center;
+}
+
+.pass-preview-mobile-card .wallet-card {
+  width: 300px;
+  max-width: none;
+  zoom: 0.42;
+}
+
+.pass-preview-mobile-tools {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.625rem;
+}
+
+.card-designer-controls :is(button, input, select, summary) {
+  scroll-margin-block-start: calc(var(--app-header-height) + 19rem);
+}
+
+.mobile-preview-dialog {
+  width: min(36rem, calc(100% - 2rem));
+  max-width: none;
+  max-height: min(90dvh, 50rem);
+  margin: auto;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  padding: 1rem;
+  color: var(--text);
+  box-shadow: 0 24px 80px rgb(0 0 0 / 0.28);
+}
+
+.mobile-preview-dialog::backdrop {
+  background: rgb(14 16 20 / 0.72);
+}
+
+.mobile-preview-dialog-content {
+  width: 100%;
+  max-width: 100%;
+}
+
+.mobile-preview-dialog-card {
+  display: flex;
+  justify-content: center;
+}
+
 .preview-panel > div {
   width: 100%;
 }
 
 .spin {
-  animation: spin 1s linear infinite;
+  animation: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .spin {
+    animation: spin 1s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [class*='transition-'] {
+    transition-duration: 0.01ms !important;
+    transition-delay: 0ms !important;
+  }
+
+  [class~='scale-110'],
+  [class~='hover:scale-105']:hover {
+    scale: 1 !important;
+  }
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline-color: Highlight !important;
+  }
+
+  [aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
 }
 
 @keyframes spin {
@@ -1524,9 +1630,17 @@ textarea {
 }
 
 @media (min-width: 1024px) {
+  .pass-preview-mobile {
+    display: none;
+  }
+
   .pass-preview-sticky {
     position: sticky;
     top: calc(var(--app-header-height) + 1rem);
+  }
+
+  .card-designer-controls :is(button, input, select, summary) {
+    scroll-margin-block-start: 1rem;
   }
 }
 

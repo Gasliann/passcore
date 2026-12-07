@@ -335,17 +335,20 @@ export function CardCustomizerControls({
         </div>
       </section>
 
-      <section className="space-y-3 rounded-[12px] border border-[#DEDDD8] bg-white p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-[#16181D]">
-            Ícono del sello
-          </h2>
-          <span className="text-xs font-medium text-[#565B66]">
+      <details className="rounded-[12px] border border-[#DEDDD8] bg-white p-6">
+        <summary className="cursor-pointer text-base font-bold text-[#16181D]">
+          Ícono del sello
+          {' '}
+          <span className="text-sm font-medium text-[#565B66]">
             {STAMP_ICONS.find((i) => i.key === stampIcon)?.label}
           </span>
-        </div>
+        </summary>
 
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-8">
+        <div
+          className="mt-4 grid grid-cols-4 gap-2 sm:grid-cols-8"
+          role="group"
+          aria-label="Ícono del sello"
+        >
           {STAMP_ICONS.map((item) => {
             const active = stampIcon === item.key;
             return (
@@ -367,18 +370,20 @@ export function CardCustomizerControls({
             );
           })}
         </div>
-      </section>
+      </details>
 
-      <section className="space-y-5 rounded-[12px] border border-[#DEDDD8] bg-white p-6">
-        <h2 className="text-base font-bold text-[#16181D]">
-          Forma, patrón, acabado y sellos
-        </h2>
-
+      <details className="space-y-5 rounded-[12px] border border-[#DEDDD8] bg-white p-6">
+        <summary className="cursor-pointer text-base font-bold text-[#16181D]">
+          Acabados y estilo
+          <span className="mt-1 block text-sm font-normal text-[#565B66]">
+            Forma de los sellos, patrones, acabado y marco.
+          </span>
+        </summary>
         <div className="space-y-2">
-          <label className="block text-xs font-medium text-[#565B66]">
+          <p className="text-xs font-medium text-[#565B66]">
             Forma de la casilla
-          </label>
-          <div className="grid grid-cols-3 gap-2">
+          </p>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Forma de la casilla">
             {STAMP_SHAPES.map((shapeItem) => {
               const active = stampShape === shapeItem.key;
               return (
@@ -404,10 +409,10 @@ export function CardCustomizerControls({
         </div>
 
         <div className="space-y-2 border-t border-[#DEDDD8] pt-4">
-          <label className="block text-xs font-medium text-[#565B66]">
+          <p className="text-xs font-medium text-[#565B66]">
             Patrón de fondo
-          </label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Patrón de fondo">
             {PATTERNS.map((pat) => {
               const active = pattern === pat.key;
               return (
@@ -433,10 +438,10 @@ export function CardCustomizerControls({
         </div>
 
         <div className="space-y-2 border-t border-[#DEDDD8] pt-4">
-          <label className="block text-xs font-medium text-[#565B66]">
+          <p className="text-xs font-medium text-[#565B66]">
             Acabado superficial
-          </label>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          </p>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Acabado superficial">
             {FINISHES.map((fin) => {
               const active = finish === fin.key;
               return (
@@ -462,10 +467,10 @@ export function CardCustomizerControls({
         </div>
 
         <div className="space-y-2 border-t border-[#DEDDD8] pt-4">
-          <label className="block text-xs font-medium text-[#565B66]">
+          <p className="text-xs font-medium text-[#565B66]">
             Estilo de marco
-          </label>
-          <div className="grid grid-cols-2 gap-2">
+          </p>
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Estilo de marco">
             {FRAMES.map((frameItem) => {
               const active = frame === frameItem.key;
               return (
@@ -491,10 +496,10 @@ export function CardCustomizerControls({
         </div>
 
         <div className="space-y-2 border-t border-[#DEDDD8] pt-4">
-          <label className="block text-xs font-medium text-[#565B66]">
+          <p className="text-xs font-medium text-[#565B66]">
             Estilo en casillas vacías
-          </label>
-          <div className="grid grid-cols-3 gap-2">
+          </p>
+          <div className="grid grid-cols-3 gap-2" role="group" aria-label="Estilo en casillas vacías">
             {(
               [
                 {
@@ -563,14 +568,14 @@ export function CardCustomizerControls({
             </label>
           </div>
         </div>
-      </section>
+      </details>
 
-      <section className="space-y-5 rounded-[12px] border border-[#DEDDD8] bg-white p-6">
-        <h2 className="text-base font-bold text-[#16181D]">
+      <details className="rounded-[12px] border border-[#DEDDD8] bg-white p-6">
+        <summary className="cursor-pointer text-base font-bold text-[#16181D]">
           Paleta de colores
-        </h2>
+        </summary>
 
-        <div className="space-y-2.5">
+        <div className="mt-4 space-y-2.5">
           <div className="flex items-center justify-between">
             <label htmlFor="card-background-color" className="text-xs font-medium text-[#565B66]">
               Fondo de tarjeta (
@@ -588,7 +593,7 @@ export function CardCustomizerControls({
               className="h-11 w-11 shrink-0 cursor-pointer rounded-[6px] border border-[#6B7280] bg-white p-0.5"
             />
           </div>
-          <div className="grid grid-cols-6 gap-2">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6" role="group" aria-label="Colores predefinidos de fondo">
             {BG_SWATCHES.map((swatch) => {
               const active =
                 bgColor.toUpperCase() === swatch.value.toUpperCase();
@@ -630,7 +635,7 @@ export function CardCustomizerControls({
               className="h-11 w-11 shrink-0 cursor-pointer rounded-[6px] border border-[#6B7280] bg-white p-0.5"
             />
           </div>
-          <div className="grid grid-cols-6 gap-2">
+          <div className="grid grid-cols-4 gap-2 sm:grid-cols-6" role="group" aria-label="Colores predefinidos de acento">
             {ACCENT_SWATCHES.map((swatch) => {
               const active =
                 accentColor.toUpperCase() === swatch.value.toUpperCase();
@@ -658,7 +663,7 @@ export function CardCustomizerControls({
             <Info aria-hidden="true" />{colorNotice}
           </p>
         )}
-      </section>
+      </details>
     </div>
   );
 }

@@ -2,6 +2,22 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      const systemTheme = window.matchMedia('(prefers-color-scheme: dark)').matches
+        ? 'dark'
+        : 'light';
+      let themePreference = null;
+      try {
+        const savedTheme = window.localStorage.getItem('passcore:theme');
+        if (savedTheme === 'light' || savedTheme === 'dark') themePreference = savedTheme;
+      } catch (error) {
+        console.warn('PassCore no pudo leer la preferencia de color.', error);
+      }
+      document.documentElement.dataset.theme = themePreference ?? systemTheme;
+      document.querySelector('meta[name="color-scheme"]').content =
+        themePreference ?? 'light dark';
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

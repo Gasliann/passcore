@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowLeft, ArrowRight, Building2, CircleCheck, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { getUserFacingError } from '../lib/errors';
@@ -58,6 +58,14 @@ export function BusinessOnboarding({
   const [busy, setBusy] = useState(false);
   const [step, setStep] = useState(0);
   const formRef = useRef<HTMLFormElement>(null);
+  const stepHeadingRef = useRef<HTMLHeadingElement>(null);
+  const previousStepRef = useRef(step);
+
+  useEffect(() => {
+    if (previousStepRef.current === step) return;
+    previousStepRef.current = step;
+    stepHeadingRef.current?.focus();
+  }, [step]);
 
   const update = <Key extends keyof typeof values>(
     key: Key,
@@ -156,7 +164,7 @@ export function BusinessOnboarding({
           <>
             <div className="section-title">
               <UserRound aria-hidden="true" />
-              <h2>Tu cuenta</h2>
+              <h2 ref={stepHeadingRef} tabIndex={-1}>Tu cuenta</h2>
             </div>
             <div className="form-grid">
               <label className="form-field">
@@ -221,7 +229,7 @@ export function BusinessOnboarding({
           <>
             <div className="section-title">
               <Building2 aria-hidden="true" />
-              <h2>Tu negocio</h2>
+              <h2 ref={stepHeadingRef} tabIndex={-1}>Tu negocio</h2>
             </div>
             <div className="form-grid">
               <label className="form-field">
@@ -274,7 +282,7 @@ export function BusinessOnboarding({
           <>
             <div className="section-title">
               <CircleCheck aria-hidden="true" />
-              <h2>Tu primera recompensa</h2>
+              <h2 ref={stepHeadingRef} tabIndex={-1}>Tu primera recompensa</h2>
             </div>
             <div className="form-grid">
               <label className="form-field">

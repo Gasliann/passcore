@@ -36,6 +36,36 @@ import type {
 } from './components/WalletCardPreview';
 
 type Theme = 'light' | 'dark';
+const THEME_STORAGE_KEY = 'passcore:theme';
+
+function parseTheme(value: string | null): Theme | null {
+  return value === 'light' || value === 'dark' ? value : null;
+}
+
+function readThemePreference(): Theme | null {
+  try {
+    return parseTheme(window.localStorage.getItem(THEME_STORAGE_KEY));
+  } catch (error) {
+    console.warn('PassCore no pudo leer la preferencia de color.', error);
+    return null;
+  }
+}
+
+function writeThemePreference(preference: Theme | null) {
+  try {
+    if (preference) {
+      window.localStorage.setItem(THEME_STORAGE_KEY, preference);
+    } else {
+      window.localStorage.removeItem(THEME_STORAGE_KEY);
+    }
+  } catch (error) {
+    console.warn('PassCore no pudo guardar la preferencia de color.', error);
+  }
+}
+
+function getSystemTheme(): Theme {
+  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
 
 const ScannerPWA = lazy(() =>
   import('./pages/ScannerPWA').then((module) => ({ default: module.ScannerPWA }))
@@ -64,7 +94,9 @@ function friendlyAuthMessage(message: string, action: 'registro' | 'sesión') {
 
 function AppContent() {
   const navigate = useNavigate();
-  const [theme, setTheme] = useState<Theme>('light');
+  const [themePreference, setThemePreference] = useState<Theme | null>(readThemePreference);
+  const [systemTheme, setSystemTheme] = useState<Theme>(getSystemTheme);
+  const theme = themePreference ?? systemTheme;
   const [user, setUser] = useState<User | null>(null);
   const [workspace, setWorkspace] = useState<BusinessWorkspace | null>(null);
   const [authLoading, setAuthLoading] = useState(Boolean(supabase));
@@ -97,7 +129,37 @@ function AppContent() {
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
-  }, [theme]);
+    const colorSchemeMeta = document.querySelector<HTMLMetaElement>('meta[name="color-scheme"]');
+    if (!colorSchemeMeta) {
+      throw new Error('No encontramos la configuración de color del documento.');
+    }
+    colorSchemeMeta.content = themePreference ?? 'light dark';
+  }, [theme, themePreference]);
+
+  useEffect(() => {
+    const systemColorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+    const updateSystemTheme = (event: MediaQueryListEvent) => {
+      setSystemTheme(event.matches ? 'dark' : 'light');
+    };
+    const updateStoredTheme = (event: StorageEvent) => {
+      if (event.key !== THEME_STORAGE_KEY && event.key !== null) return;
+      setThemePreference(parseTheme(event.newValue));
+    };
+
+    systemColorScheme.addEventListener('change', updateSystemTheme);
+    window.addEventListener('storage', updateStoredTheme);
+    return () => {
+      systemColorScheme.removeEventListener('change', updateSystemTheme);
+      window.removeEventListener('storage', updateStoredTheme);
+    };
+  }, []);
+
+  const handleToggleTheme = () => {
+    const nextTheme = theme === 'light' ? 'dark' : 'light';
+    const nextPreference = nextTheme === systemTheme ? null : nextTheme;
+    setThemePreference(nextPreference);
+    writeThemePreference(nextPreference);
+  };
 
   useEffect(() => {
     let active = true;
@@ -494,7 +556,7 @@ function AppContent() {
     <PassCoreShell
       isSignedIn={Boolean(user && !isCustomerAccount(user))}
       theme={theme}
-      onToggleTheme={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+      onToggleTheme={handleToggleTheme}
       onSignOut={() => void handleSignOut()}
     >
       {workspaceError && !user && (
@@ -615,7 +677,7 @@ function AppContent() {
                 maxStamps={maxStamps}
                 rewardTitle={rewardTitle}
                 theme={theme}
-                onToggleTheme={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+                onToggleTheme={handleToggleTheme}
               />
             ) : null
           )}
@@ -625,7 +687,7 @@ function AppContent() {
           element={
             <CustomerEnrollment
               theme={theme}
-              onToggleTheme={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+              onToggleTheme={handleToggleTheme}
             />
           }
         />
@@ -634,7 +696,7 @@ function AppContent() {
           element={
             <CustomerPassInstall
               theme={theme}
-              onToggleTheme={() => setTheme((current) => current === 'light' ? 'dark' : 'light')}
+              onToggleTheme={handleToggleTheme}
             />
           }
         />
